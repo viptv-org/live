@@ -11,7 +11,8 @@ Rust workspace for VIPTV live TV guides. Read [PLAN.md](PLAN.md) first.
 | `live-sources` | epgshare01 and i.mjh.nz feeds fetched at most every 12 h with conditional requests, keeping the last good file; Xtream API calls for the probe |
 | `live-cli` | The `live` binary: `match`, `fetch` and `probe` |
 
-`live match <list> [--guide <xmltv>]... [--overrides <json>]` reads an M3U or
+`live match <list> [--guide <xmltv>]... [--fast-guide <xmltv>]...
+[--overrides <json>]` reads an M3U or
 one-name-per-line list and prints coverage (`--json`, or `--rows` for one TSV
 row per linear channel; `--event-zone`, `--now`). `live fetch --cache <dir>
 epgshare01/<file> imjh/<path>` fills the guide cache. `live probe --connection
@@ -25,7 +26,9 @@ repository; errors redact the host and credentials.
 
 Candidates in order: tvg-id (exact, then letters and digits plus country),
 West feed of a tvg-id (+3 h), call sign, name within the name-prefix country,
-then name anywhere. The first high-confidence candidate whose guide has
+FAST name, then name anywhere. FAST name: a US or unprefixed channel whose
+name equals a channel in the FAST feeds (`--fast-guide`, `add_fast`), at most
+one per feed; the first feed wins. The first high-confidence candidate whose guide has
 programmes in the next 24 h wins, else the first high-confidence one. Name
 anywhere is medium confidence: a suggestion, never applied,
 until a labelled set shows its precision. Overrides (`{"stream_id" | "tvg_id",

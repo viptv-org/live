@@ -31,6 +31,9 @@ enum Command {
         /// XMLTV guide file (plain or gzip) to match linear channels against; repeatable.
         #[arg(long = "guide")]
         guides: Vec<PathBuf>,
+        /// FAST service XMLTV file (i.mjh.nz); also matched by exact channel name; repeatable.
+        #[arg(long = "fast-guide")]
+        fast_guides: Vec<PathBuf>,
         /// JSON list of per-channel overrides.
         #[arg(long)]
         overrides: Option<PathBuf>,
@@ -74,6 +77,7 @@ fn main() -> Result<()> {
             event_zone,
             now,
             guides: guide_files,
+            fast_guides,
             overrides,
             json,
             rows,
@@ -82,7 +86,7 @@ fn main() -> Result<()> {
                 .with_context(|| format!("reading {}", list.display()))?;
             let channels = channel_list::parse(&text);
             let clock = EventClock::new(event_zone, now.unwrap_or_else(Utc::now));
-            let index = guides::index(&guide_files, clock.now)?;
+            let index = guides::index(&guide_files, &fast_guides, clock.now)?;
             let overrides = match overrides {
                 Some(path) => {
                     let text = std::fs::read_to_string(&path)

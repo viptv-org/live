@@ -27,15 +27,17 @@ pub enum Matcher {
     FeedVariant,
     CallSign,
     CountryName,
+    FastName,
     AnyName,
 }
 
 impl Matcher {
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::TvgId,
         Self::FeedVariant,
         Self::CallSign,
         Self::CountryName,
+        Self::FastName,
         Self::AnyName,
     ];
 
@@ -145,6 +147,16 @@ pub fn candidates(channel: &Channel, index: &GuideIndex) -> Vec<Match> {
             if country.is_some() && g.country.as_deref() == country {
                 add(g, Matcher::CountryName, *shift);
             }
+        }
+    }
+    if country.is_none_or(|c| c == "us") {
+        let fast: Vec<&GuideRef> = index.by_name(&key.key).filter(|g| g.fast).collect();
+        let one_per_feed = fast
+            .iter()
+            .enumerate()
+            .all(|(i, g)| fast[..i].iter().all(|other| other.feed != g.feed));
+        if let (Some(g), true) = (fast.first(), one_per_feed) {
+            add(g, Matcher::FastName, 0);
         }
     }
     for (k, shift) in &keys {
