@@ -436,7 +436,10 @@ dependencies = [
  "chrono-tz",
  "clap",
  "live-events",
+ "live-match",
  "live-model",
+ "live-sources",
+ "live-xmltv",
  "serde",
  "serde_json",
 ]

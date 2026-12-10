@@ -82,12 +82,14 @@ fn filters_programmes_by_channel_and_window() {
 }
 
 #[test]
-fn refuses_doctype() {
-    let doc = b"<?xml version=\"1.0\"?><!DOCTYPE tv [<!ENTITY x \"y\">]><tv></tv>";
-    assert!(matches!(
-        from_reader(&doc[..]).next(),
-        Some(Err(live_xmltv::Error::DocType))
-    ));
+fn ignores_doctype_and_never_expands_declared_entities() {
+    let doc = br#"<?xml version="1.0"?><!DOCTYPE tv [<!ENTITY x "boom">]>
+        <tv><channel id="a"><display-name>A &x; &#66;</display-name></channel></tv>"#;
+    let all = items(from_reader(&doc[..]));
+    let [Item::Channel(c)] = all.as_slice() else {
+        panic!("{all:?}");
+    };
+    assert_eq!(c.names, ["A  B"]);
 }
 
 #[test]

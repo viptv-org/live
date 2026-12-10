@@ -43,7 +43,6 @@ pub enum Item {
 pub enum Error {
     Io(std::io::Error),
     Xml(String),
-    DocType,
 }
 
 impl fmt::Display for Error {
@@ -51,7 +50,6 @@ impl fmt::Display for Error {
         match self {
             Self::Io(e) => write!(f, "reading guide: {e}"),
             Self::Xml(e) => write!(f, "malformed XMLTV: {e}"),
-            Self::DocType => f.write_str("XMLTV with a DOCTYPE is refused"),
         }
     }
 }
@@ -155,7 +153,6 @@ impl<R: BufRead> Items<R> {
             self.buf.clear();
             let event = self.reader.read_event_into(&mut self.buf)?;
             match event {
-                Event::DocType(_) => return Err(Error::DocType),
                 Event::Eof => return Ok(None),
                 Event::Start(e) => match (&mut open, e.local_name().as_ref()) {
                     (None, b"channel") => open = Some(Open::Channel(channel(&e)?)),
@@ -185,17 +182,19 @@ impl<R: BufRead> Items<R> {
                 Event::CData(e) if field.is_some() => push(&mut text, &e.decode()?),
                 Event::GeneralRef(e) if field.is_some() => {
                     let c = match e.resolve_char_ref().map_err(xml)? {
-                        Some(c) => c,
+                        Some(c) => Some(c),
                         None => match e.decode()?.as_ref() {
-                            "amp" => '&',
-                            "lt" => '<',
-                            "gt" => '>',
-                            "quot" => '"',
-                            "apos" => '\'',
-                            other => return Err(Error::Xml(format!("unknown entity {other}"))),
+                            "amp" => Some('&'),
+                            "lt" => Some('<'),
+                            "gt" => Some('>'),
+                            "quot" => Some('"'),
+                            "apos" => Some('\''),
+                            _ => None,
                         },
                     };
-                    push(&mut text, c.encode_utf8(&mut [0; 4]));
+                    if let Some(c) = c {
+                        push(&mut text, c.encode_utf8(&mut [0; 4]));
+                    }
                 }
                 Event::End(e) => match e.local_name().as_ref() {
                     b"channel" | b"programme" => {

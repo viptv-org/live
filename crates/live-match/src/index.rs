@@ -17,6 +17,7 @@ pub struct GuideRef {
 pub struct GuideIndex {
     guides: Vec<GuideRef>,
     ids: HashMap<String, usize>,
+    loose_ids: HashMap<String, usize>,
     names: HashMap<String, Vec<usize>>,
     call_signs: HashMap<String, Vec<(u8, usize)>>,
 }
@@ -34,6 +35,9 @@ impl GuideIndex {
             country: guide_country(&channel.id),
         });
         self.ids.insert(id_key, at);
+        if let Some(loose) = loose_id(&channel.id) {
+            self.loose_ids.entry(loose).or_insert(at);
+        }
         for name in &channel.names {
             let key = name_key(name).key;
             if key.is_empty() {
@@ -64,6 +68,10 @@ impl GuideIndex {
         self.ids.get(&id_key(id)).map(|&i| &self.guides[i])
     }
 
+    pub fn by_loose_id(&self, id: &str) -> Option<&GuideRef> {
+        self.loose_ids.get(&loose_id(id)?).map(|&i| &self.guides[i])
+    }
+
     pub fn by_name(&self, key: &str) -> impl Iterator<Item = &GuideRef> {
         self.names
             .get(key)
@@ -79,6 +87,18 @@ impl GuideIndex {
             .min_by_key(|(sub, at)| (u8::from(*sub > 1), *sub, *at))
             .map(|&(_, i)| &self.guides[i])
     }
+}
+
+fn loose_id(id: &str) -> Option<String> {
+    let country = guide_country(id)?;
+    let id = id.split('@').next().unwrap_or(id);
+    let (stem, _) = id.rsplit_once('.')?;
+    let stem: String = stem
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .collect::<String>()
+        .to_ascii_lowercase();
+    (!stem.is_empty()).then(|| format!("{stem}.{country}"))
 }
 
 fn id_key(id: &str) -> String {

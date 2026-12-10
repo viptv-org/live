@@ -25,6 +25,7 @@ fn index() -> GuideIndex {
         guide("Canal10.ar", &["Canal 10"]),
         guide("SportsZone.uk", &["Sports Zone"]),
         guide("Kids.pluto", &["Cartoon Classics"]),
+        guide("Nature.World.HD.us2", &["Nature World HD"]),
     ] {
         index.add("feed", &g);
     }
@@ -52,6 +53,15 @@ fn tvg_id_matches_case_insensitively_without_the_feed_suffix() {
         found(&channel("Whatever", Some("newschannel.US@HD"))),
         hit("NewsChannel.us", Matcher::TvgId, 0)
     );
+}
+
+#[test]
+fn tvg_id_matches_a_dotted_guide_id_of_the_same_country() {
+    assert_eq!(
+        found(&channel("Whatever", Some("NatureWorldHD.us"))),
+        hit("Nature.World.HD.us2", Matcher::TvgId, 0)
+    );
+    assert_eq!(found(&channel("Whatever", Some("NatureWorldHD.uk"))), None);
 }
 
 #[test]

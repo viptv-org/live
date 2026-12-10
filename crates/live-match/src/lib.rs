@@ -94,7 +94,12 @@ pub fn best(channel: &Channel, index: &GuideIndex) -> Option<Match> {
         if let Some(g) = index.by_id(tvg_id) {
             return Some(found(g, Matcher::TvgId, 0));
         }
-        if let Some(g) = west_base(tvg_id).and_then(|base| index.by_id(&base)) {
+        if let Some(g) = index.by_loose_id(tvg_id) {
+            return Some(found(g, Matcher::TvgId, 0));
+        }
+        if let Some(g) = west_base(tvg_id)
+            .and_then(|base| index.by_id(&base).or_else(|| index.by_loose_id(&base)))
+        {
             return Some(found(g, Matcher::FeedVariant, WEST_SHIFT_HOURS));
         }
     }

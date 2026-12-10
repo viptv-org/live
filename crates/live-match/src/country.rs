@@ -21,6 +21,10 @@ const ALIASES: &[(&str, &str)] = &[
     ("NED", "nl"),
     ("TUR", "tr"),
     ("IND", "in"),
+    ("ECU", "ec"),
+    ("URU", "uy"),
+    ("PAR", "py"),
+    ("VEN", "ve"),
 ];
 
 const US_STATES: &[&str] = &[
@@ -56,7 +60,11 @@ pub fn channel_country(name: &str) -> Option<&'static str> {
 pub fn guide_country(id: &str) -> Option<String> {
     let id = id.split('@').next().unwrap_or(id);
     let (_, suffix) = id.rsplit_once('.')?;
-    let code = suffix.split('_').next()?.to_ascii_lowercase();
+    let code: String = suffix
+        .chars()
+        .take_while(char::is_ascii_alphabetic)
+        .collect::<String>()
+        .to_ascii_lowercase();
     COUNTRIES.contains(&code.as_str()).then_some(code)
 }
 
@@ -97,6 +105,7 @@ mod tests {
         assert_eq!(guide_country("NewsChannel.us").as_deref(), Some("us"));
         assert_eq!(guide_country("KRIV-DT.us_locals1").as_deref(), Some("us"));
         assert_eq!(guide_country("Sky.News.uk@HD").as_deref(), Some("uk"));
+        assert_eq!(guide_country("Movie.Hub.us2").as_deref(), Some("us"));
         assert_eq!(guide_country("SomeChannel.pluto"), None);
         assert_eq!(guide_country("NoSuffix"), None);
     }
