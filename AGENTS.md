@@ -26,9 +26,11 @@ repository; errors redact the host and credentials.
 
 Candidates in order: tvg-id (exact, then letters and digits plus country),
 West feed of a tvg-id (+3 h), call sign, name within the name-prefix country,
-FAST name, then name anywhere. FAST name: a US or unprefixed channel whose
-name equals a channel in the FAST feeds (`--fast-guide`, `add_fast`), at most
-one per feed; the first feed wins. The first high-confidence candidate whose guide has
+FAST name, then name anywhere. FAST name: a `US |` or `USA |` channel whose name equals
+a channel in the FAST feeds (`--fast-guide`, `add_fast`), at most one per
+feed; the first feed wins. Unprefixed and `24/7 |` channels are the
+provider's own loops and `US-Music Choice |` its own music channels: a FAST
+schedule would name the wrong episode or song. The first high-confidence candidate whose guide has
 programmes in the next 24 h wins, else the first high-confidence one. Name
 anywhere is medium confidence: a suggestion, never applied,
 until a labelled set shows its precision. Overrides (`{"stream_id" | "tvg_id",

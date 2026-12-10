@@ -212,13 +212,11 @@ fn fast_index() -> GuideIndex {
 }
 
 #[test]
-fn name_of_one_fast_channel_per_feed_is_applied_for_us_or_unprefixed_channels() {
+fn name_of_one_fast_channel_per_feed_is_applied_for_us_prefixed_channels() {
     let none = Overrides::default();
     for (name, id) in [
-        ("Classic Westerns", "a1b2"),
         ("US | Classic Westerns HD", "a1b2"),
-        ("24/7 | Classic Westerns", "a1b2"),
-        ("Game Shows", "c3d4"),
+        ("US | Game Shows", "c3d4"),
     ] {
         let Resolution::Applied(m) = resolve(&channel(name, None), &fast_index(), &none) else {
             panic!("{name} not applied");
@@ -232,9 +230,15 @@ fn name_of_one_fast_channel_per_feed_is_applied_for_us_or_unprefixed_channels() 
 }
 
 #[test]
-fn fast_names_stay_suggestions_when_ambiguous_in_a_feed_or_foreign() {
+fn fast_names_skip_unprefixed_loops_foreign_prefixes_and_ambiguous_feeds() {
     let none = Overrides::default();
-    for name in ["Cooking", "UK | Classic Westerns"] {
+    for name in [
+        "Classic Westerns",
+        "24/7 | Classic Westerns",
+        "UK | Classic Westerns",
+        "US | Cooking",
+        "US-Music Choice | Classic Westerns",
+    ] {
         assert!(
             matches!(
                 resolve(&channel(name, None), &fast_index(), &none),

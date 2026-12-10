@@ -149,7 +149,7 @@ pub fn candidates(channel: &Channel, index: &GuideIndex) -> Vec<Match> {
             }
         }
     }
-    if country.is_none_or(|c| c == "us") {
+    if us_relay(&channel.name) {
         let fast: Vec<&GuideRef> = index.by_name(&key.key).filter(|g| g.fast).collect();
         let one_per_feed = fast
             .iter()
@@ -165,6 +165,14 @@ pub fn candidates(channel: &Channel, index: &GuideIndex) -> Vec<Match> {
         }
     }
     out
+}
+
+fn us_relay(name: &str) -> bool {
+    name.split_once('|').is_some_and(|(prefix, _)| {
+        ["US", "USA"]
+            .iter()
+            .any(|us| prefix.trim().eq_ignore_ascii_case(us))
+    })
 }
 
 fn west_base(tvg_id: &str) -> Option<String> {
