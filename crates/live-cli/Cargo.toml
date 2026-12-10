@@ -1,0 +1,25 @@
+[package]
+name = "live-cli"
+description = "Command line for live guide matching and coverage reports"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "live"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+chrono = { workspace = true, features = ["clock"] }
+chrono-tz.workspace = true
+clap.workspace = true
+live-events.workspace = true
+live-model.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true
