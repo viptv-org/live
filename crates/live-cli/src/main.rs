@@ -23,7 +23,7 @@ enum Command {
     Match {
         list: PathBuf,
         /// IANA zone that event-slot names are written in.
-        #[arg(long, default_value = "UTC")]
+        #[arg(long, default_value = "America/New_York")]
         event_zone: Tz,
         /// Report as of this RFC 3339 time instead of now.
         #[arg(long)]
