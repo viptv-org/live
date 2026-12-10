@@ -1,6 +1,3 @@
-//! Event-slot channels: sports packages, pay-per-view and per-game feeds whose
-//! provider writes the current event into the channel name.
-
 mod length;
 mod parse;
 

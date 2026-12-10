@@ -1,5 +1,3 @@
-//! Channel and programme types shared by the live crates.
-
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
