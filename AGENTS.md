@@ -48,9 +48,9 @@ CI runs the same three on every pull request.
 ## Event-slot times
 
 Names carry a start time with no zone. `EventClock` takes the zone per
-connection; the CLI reads it from `--event-zone` (default UTC). The
-provider's real zone is unconfirmed: check it against live events before a
-default ships. A clock time with its own zone (`7PM ET`) uses that zone.
+connection; the CLI reads it from `--event-zone` (default
+`America/New_York`, the provider's zone per `docs/research/event-zone.md`).
+A clock time with its own zone (`7PM ET`) uses that zone.
 
 ## Never commit
 
