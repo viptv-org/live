@@ -122,5 +122,8 @@ fn marks_new_programmes_in_either_form() {
             Item::Channel(_) => None,
         })
         .collect();
-    assert_eq!(flags, [("Old".to_owned(), false), ("Fresh".to_owned(), true)]);
+    assert_eq!(
+        flags,
+        [("Old".to_owned(), false), ("Fresh".to_owned(), true)]
+    );
 }
