@@ -82,6 +82,35 @@ That takes coverage from about 29% to about 58% of all channels, or about 77%
 of the 7,126 channels that are not empty event slots. The rest needs manual
 mapping or has no public guide.
 
+## Measured after steps 0–2
+
+`live match` on 2026-12-10 with the provider's stored schedule, the 25
+epgshare01 feeds the backend fetches, and event names (US Eastern), counting
+channels with a programme in the next 24 h. Each row adds to the one above.
+
+| Guides | Channels guided | Share | Gain |
+|---|---:|---:|---:|
+| Provider schedule + epgshare01 + event names | 3,550 | 37.7% | |
+| + Pluto, Samsung TV Plus, Plex (US) and Roku from i.mjh.nz | 3,550 | 37.7% | 0 |
+| + those FAST feeds matched by exact name | 3,773 | 40.1% | +223 |
+| + every iptv-org grabber site, assumed working | ≤4,108 | ≤43.7% | ≤+335 |
+
+- **FAST feeds** match nothing at high confidence: the provider's
+  rebroadcast FAST channels (`US | XITE Hits`, `24/7 | Peppa Pig`, bare show
+  names) carry no tvg-id and no country prefix the feeds use. 223 of them
+  match one FAST channel by exact name; a sample of 30 were all the same
+  channel or show.
+- **Grabbers** add far less than the 1,200 estimated above, because the
+  provider schedule and epgshare01 already cover most of those matches. 280
+  channels gain a high-confidence grabber match; four sites carry 156 of them
+  (`gatotv.com` 57, `tv.blue.ch` 36, `tvtv.us` 33, `mi.tv` 30) and 18 sites
+  carry 95%.
+- **Other medium matches** (510) are mostly the same channel name in another
+  country: Brazilian names on Portuguese guides, Caribbean names on Brazilian
+  or Jamaican ones. Without a reference schedule nothing can confirm them.
+- **Event slots**: `TSN+ | Event N` names are not parsed yet: about 9 carry a
+  title and time and 63 are empty slots.
+
 ## Method notes
 
 - The experiment script stays outside this repository because its event
