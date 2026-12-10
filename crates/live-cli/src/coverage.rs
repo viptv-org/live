@@ -22,6 +22,7 @@ pub struct GuideMatches {
     pub feed_variant: usize,
     pub call_sign: usize,
     pub country_name: usize,
+    pub fast_name: usize,
     pub suggested: usize,
     pub pinned: usize,
     pub no_guide: usize,
@@ -31,7 +32,7 @@ pub struct GuideMatches {
 
 impl GuideMatches {
     pub fn applied(&self) -> usize {
-        self.tvg_id + self.feed_variant + self.call_sign + self.country_name
+        self.tvg_id + self.feed_variant + self.call_sign + self.country_name + self.fast_name
     }
 
     fn count(&mut self, resolution: &Resolution, index: &GuideIndex) {
@@ -51,6 +52,7 @@ impl GuideMatches {
                 Matcher::FeedVariant => self.feed_variant += 1,
                 Matcher::CallSign => self.call_sign += 1,
                 Matcher::CountryName => self.country_name += 1,
+                Matcher::FastName => self.fast_name += 1,
                 Matcher::AnyName => self.suggested += 1,
             },
             Resolution::Suggested(_) => self.suggested += 1,
@@ -196,6 +198,7 @@ impl fmt::Display for Coverage {
             row(f, "  West feed of a tvg-id (+3 h)", g.feed_variant)?;
             row(f, "  Call sign", g.call_sign)?;
             row(f, "  Name in the prefix country", g.country_name)?;
+            row(f, "  Name of one FAST channel", g.fast_name)?;
             row(f, "Suggested, medium confidence", g.suggested)?;
             row(f, "Pinned by override", g.pinned)?;
             row(f, "No guide by override", g.no_guide)?;
