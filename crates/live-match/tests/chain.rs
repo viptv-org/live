@@ -167,3 +167,35 @@ fn overrides_win_by_stream_id_then_tvg_id() {
         Some(&Choice::Guide("Canal10.uy".into()))
     );
 }
+
+#[test]
+fn scheduled_guides_are_tracked_by_id() {
+    let mut index = index();
+    index.mark_scheduled("newschannel.us");
+    index.mark_scheduled("Unknown.us");
+    assert!(index.is_scheduled("NewsChannel.us@HD"));
+    assert!(!index.is_scheduled("MovieChannel.us"));
+    assert_eq!(index.scheduled_len(), 1);
+}
+
+#[test]
+fn a_guide_with_programmes_beats_an_earlier_empty_one_of_the_same_confidence() {
+    let mut index = index();
+    index.add("public", &guide("Movie.Channel.us2", &["Movie Channel"]));
+    let ch = channel("US | Movie Channel", Some("MovieChannel.us"));
+    assert_eq!(best(&ch, &index).unwrap().guide.id, "MovieChannel.us");
+    index.mark_scheduled("Movie.Channel.us2");
+    let m = best(&ch, &index).unwrap();
+    assert_eq!(
+        (m.guide.id.as_str(), m.matcher),
+        ("Movie.Channel.us2", Matcher::TvgId)
+    );
+
+    index.add("public", &guide("Canal.10.br", &["Canal 10"]));
+    index.mark_scheduled("Canal.10.br");
+    let m = best(&channel("AR | Canal 10", None), &index).unwrap();
+    assert_eq!(
+        m.guide.id, "Canal10.ar",
+        "a scheduled medium never beats a high match"
+    );
+}

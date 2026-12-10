@@ -8,19 +8,26 @@ Rust workspace for VIPTV live TV guides. Read [PLAN.md](PLAN.md) first.
 | `live-events` | Event-slot channel names parsed into one programme or "Nothing scheduled" |
 | `live-xmltv` | Streaming XMLTV reader (plain or gzip) with channel and time-window filters |
 | `live-match` | Name keys, country prefixes, call signs, the matcher chain and per-channel overrides |
-| `live-sources` | epgshare01 and i.mjh.nz feeds fetched at most every 12 h with conditional requests, keeping the last good file |
-| `live-cli` | The `live` binary: `match` and `fetch` |
+| `live-sources` | epgshare01 and i.mjh.nz feeds fetched at most every 12 h with conditional requests, keeping the last good file; Xtream API calls for the probe |
+| `live-cli` | The `live` binary: `match`, `fetch` and `probe` |
 
 `live match <list> [--guide <xmltv>]... [--overrides <json>]` reads an M3U or
 one-name-per-line list and prints coverage (`--json`, or `--rows` for one TSV
 row per linear channel; `--event-zone`, `--now`). `live fetch --cache <dir>
-epgshare01/<file> imjh/<path>` fills the guide cache.
+epgshare01/<file> imjh/<path>` fills the guide cache. `live probe --connection
+<json> [--sample n] [--xmltv-out <file>]` samples `get_short_epg` against
+`get_simple_data_table` and summarises `xmltv.php`. It makes API calls only;
+never open a stream (the provider allows few connections). Its connection
+file, the saved `xmltv.php` and every probe output stay outside the
+repository; errors redact the host and credentials.
 
 ## Matching
 
-First hit wins: tvg-id (exact, then letters and digits plus country), West
-feed of a tvg-id (+3 h), call sign, name within the name-prefix country, then
-name anywhere. The last is medium confidence: a suggestion, never applied,
+Candidates in order: tvg-id (exact, then letters and digits plus country),
+West feed of a tvg-id (+3 h), call sign, name within the name-prefix country,
+then name anywhere. The first high-confidence candidate whose guide has
+programmes in the next 24 h wins, else the first high-confidence one. Name
+anywhere is medium confidence: a suggestion, never applied,
 until a labelled set shows its precision. Overrides (`{"stream_id" | "tvg_id",
 "choice": {"guide": id} | "no_guide"}`) beat every matcher.
 
@@ -48,5 +55,6 @@ default ships. A clock time with its own zone (`7PM ET`) uses that zone.
 ## Never commit
 
 Provider hosts, credentials, stream URLs or a user's channel list, not even
-as a test fixture; `--rows` output on a real list stays local. Fixtures are synthetic and use `example.invalid` URLs;
-reports and docs carry aggregate numbers only.
+as a test fixture; `--rows` and `probe` output on a real list stay local.
+Fixtures are synthetic and use `example.invalid` URLs; reports and docs carry
+aggregate numbers only.

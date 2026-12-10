@@ -20,7 +20,7 @@ fn fixture() -> Coverage {
 fn with_guide(overrides: &str) -> Coverage {
     let channels = channel_list::parse(include_str!("fixtures/channels.m3u"));
     let guide = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/guide.xml");
-    let index = guides::index(&[guide]).unwrap();
+    let index = guides::index(&[guide], clock().now).unwrap();
     let overrides = Overrides::new(serde_json::from_str::<Vec<Override>>(overrides).unwrap());
     let guides = Guides {
         index: &index,
@@ -60,10 +60,12 @@ fn guide_matches_are_counted_by_confidence() {
             tvg_id: 1,
             call_sign: 1,
             suggested: 1,
+            scheduled_24h: 1,
             ..GuideMatches::default()
         })
     );
     assert_eq!(coverage.guided(), 5);
+    assert_eq!(coverage.guided_24h(), 4);
     let text = coverage.to_string();
     assert!(text.contains("Suggested, medium confidence"), "{text}");
     assert!(text.contains("Guide from events and matches"), "{text}");
@@ -100,7 +102,7 @@ fn json_report_names_every_count() {
 fn rows_print_one_row_per_linear_channel() {
     let channels = channel_list::parse(include_str!("fixtures/channels.m3u"));
     let guide = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/guide.xml");
-    let index = guides::index(&[guide]).unwrap();
+    let index = guides::index(&[guide], clock().now).unwrap();
     let overrides = Overrides::default();
     let tsv = live_cli::coverage::rows(
         &channels,
