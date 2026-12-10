@@ -1,0 +1,19 @@
+#EXTM3U
+#EXTINF:-1 tvg-id="NewsChannel.us" group-title="US News",US | News Channel HD
+http://example.invalid/live/1.ts
+#EXTINF:-1 tvg-id="FOXWXXX.us" group-title="US Locals",XX | SPRINGFIELD | FOX - WXXX
+http://example.invalid/live/2.ts
+#EXTINF:-1 tvg-id="" group-title="Sports Pack",US (Sports+ 214) | NHL: CHI vs. WPG (2026-12-10 18:31:00)
+http://example.invalid/live/3.ts
+#EXTINF:-1 tvg-id="" group-title="Sports Pack",US (Sports+ 215) | (2099-01-01 00:00:00)
+http://example.invalid/live/4.ts
+#EXTINF:-1 tvg-id="" group-title="Streamer",Streamer+ 02: 1PM A vs. B
+http://example.invalid/live/5.ts
+#EXTINF:-1 tvg-id="" group-title="Streamer",Streamer+ 03: A vs. C
+http://example.invalid/live/6.ts
+#EXTINF:-1 tvg-id="" group-title="Hoops",NBA 08:
+http://example.invalid/live/7.ts
+#EXTINF:-1 tvg-id="" group-title="Events",Event 24:
+http://example.invalid/live/8.ts
+#EXTINF:-1 tvg-id="Loop.247" group-title="24/7",24/7 | Classic Sitcom
+http://example.invalid/live/9.ts

@@ -1,7 +1,7 @@
 # live
 
 VIPTV live TV: free channel sources, guide (EPG) aggregation and channel
-matching. Research and the plan for now; no code yet.
+matching. A Rust workspace; [AGENTS.md](AGENTS.md) has the crates and checks.
 
 - [PLAN.md](PLAN.md): what to build first, repository shape, how it plugs
   into the backend and app, risks.
