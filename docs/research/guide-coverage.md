@@ -109,8 +109,8 @@ channels with a programme in the next 24 h. Each row adds to the one above.
 - **Other medium matches** (510) are mostly the same channel name in another
   country: Brazilian names on Portuguese guides, Caribbean names on Brazilian
   or Jamaican ones. Without a reference schedule nothing can confirm them.
-- **Event slots**: `TSN+ | Event N` names are not parsed yet: about 9 carry a
-  title and time and 63 are empty slots.
+- **Event slots**: `TSN+ | Event N` names parse like numbered slots: 7 more
+  programmes, 64 more empty slots.
 
 ## Method notes
 
