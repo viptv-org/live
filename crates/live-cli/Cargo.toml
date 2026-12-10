@@ -17,6 +17,9 @@ chrono = { workspace = true, features = ["clock"] }
 chrono-tz.workspace = true
 clap.workspace = true
 live-events.workspace = true
+live-match.workspace = true
+live-sources.workspace = true
+live-xmltv.workspace = true
 live-model.workspace = true
 serde.workspace = true
 serde_json.workspace = true

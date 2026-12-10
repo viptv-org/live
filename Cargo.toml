@@ -3,6 +3,9 @@ resolver = "2"
 members = [
     "crates/live-model",
     "crates/live-events",
+    "crates/live-xmltv",
+    "crates/live-match",
+    "crates/live-sources",
     "crates/live-cli",
 ]
 
@@ -16,11 +19,19 @@ publish = false
 [workspace.dependencies]
 live-model = { path = "crates/live-model" }
 live-events = { path = "crates/live-events" }
+live-match = { path = "crates/live-match" }
+live-sources = { path = "crates/live-sources" }
+live-xmltv = { path = "crates/live-xmltv" }
 
 anyhow = "1"
 chrono = { version = "0.4", default-features = false, features = ["std", "serde"] }
 chrono-tz = "0.10"
 clap = { version = "4", features = ["derive"] }
+flate2 = "1"
+quick-xml = "0.41"
+tempfile = "3"
+unicode-normalization = "0.1"
+ureq = "3"
 regex = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
