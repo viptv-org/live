@@ -40,6 +40,23 @@ enum Command {
         #[arg(long, conflicts_with = "json")]
         rows: bool,
     },
+    /// Compare a provider connection's short EPG with its full schedule. API calls only.
+    Probe {
+        /// JSON file with base, username and password; never printed.
+        #[arg(long)]
+        connection: PathBuf,
+        /// Channels with an EPG id to sample; a quarter as many without one.
+        #[arg(long, default_value_t = 200)]
+        sample: usize,
+        /// Pause between API calls, in milliseconds.
+        #[arg(long, default_value_t = 250)]
+        pause_ms: u64,
+        /// Save the provider's xmltv.php here and summarise it.
+        #[arg(long)]
+        xmltv_out: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
     /// Fetch public guide feeds into a cache, at most every 12 h, keeping the last good file.
     Fetch {
         #[arg(long)]
@@ -65,7 +82,7 @@ fn main() -> Result<()> {
                 .with_context(|| format!("reading {}", list.display()))?;
             let channels = channel_list::parse(&text);
             let clock = EventClock::new(event_zone, now.unwrap_or_else(Utc::now));
-            let index = guides::index(&guide_files)?;
+            let index = guides::index(&guide_files, clock.now)?;
             let overrides = match overrides {
                 Some(path) => {
                     let text = std::fs::read_to_string(&path)
@@ -88,6 +105,37 @@ fn main() -> Result<()> {
                 println!("{}", serde_json::to_string_pretty(&report)?);
             } else {
                 print!("{report}");
+            }
+        }
+        Command::Probe {
+            connection,
+            sample,
+            pause_ms,
+            xmltv_out,
+            json,
+        } => {
+            let text =
+                std::fs::read_to_string(&connection).context("reading the connection file")?;
+            let connection: live_sources::Connection =
+                serde_json::from_str(&text).map_err(|_| {
+                    anyhow::anyhow!("connection file needs base, username and password")
+                })?;
+            let http = UreqHttp::default();
+            let xtream = live_sources::Xtream::new(&connection, &http);
+            let probe = live_cli::probe::run(
+                &xtream,
+                &live_cli::probe::Options {
+                    sample,
+                    pause: std::time::Duration::from_millis(pause_ms),
+                    xmltv_out: xmltv_out.as_deref(),
+                    now: Utc::now(),
+                },
+            )
+            .map_err(|e| anyhow::anyhow!(connection.redact(&format!("{e:#}"))))?;
+            if json {
+                println!("{}", serde_json::to_string_pretty(&probe)?);
+            } else {
+                print!("{probe}");
             }
         }
         Command::Fetch { cache, feeds } => {

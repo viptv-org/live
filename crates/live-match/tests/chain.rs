@@ -167,3 +167,13 @@ fn overrides_win_by_stream_id_then_tvg_id() {
         Some(&Choice::Guide("Canal10.uy".into()))
     );
 }
+
+#[test]
+fn scheduled_guides_are_tracked_by_id() {
+    let mut index = index();
+    index.mark_scheduled("newschannel.us");
+    index.mark_scheduled("Unknown.us");
+    assert!(index.is_scheduled("NewsChannel.us@HD"));
+    assert!(!index.is_scheduled("MovieChannel.us"));
+    assert_eq!(index.scheduled_len(), 1);
+}

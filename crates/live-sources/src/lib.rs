@@ -1,4 +1,5 @@
 mod http;
+mod xtream;
 
 use std::fmt;
 use std::fs;
@@ -9,6 +10,7 @@ use chrono::{DateTime, Duration, Utc};
 use serde::{Deserialize, Serialize};
 
 pub use http::{Http, Response, UreqHttp};
+pub use xtream::{Connection, Listing, LiveStream, Xtream};
 
 pub const EPGSHARE01: &str = "https://epgshare01.online/epgshare01/";
 pub const IMJH: &str = "https://i.mjh.nz/";

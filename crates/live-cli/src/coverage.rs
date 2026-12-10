@@ -26,6 +26,7 @@ pub struct GuideMatches {
     pub pinned: usize,
     pub no_guide: usize,
     pub unmatched: usize,
+    pub scheduled_24h: usize,
 }
 
 impl GuideMatches {
@@ -33,7 +34,17 @@ impl GuideMatches {
         self.tvg_id + self.feed_variant + self.call_sign + self.country_name
     }
 
-    fn count(&mut self, resolution: &Resolution) {
+    fn count(&mut self, resolution: &Resolution, index: &GuideIndex) {
+        let guide = match resolution {
+            Resolution::Applied(m) if m.confidence() == live_match::Confidence::High => {
+                Some(m.guide.id.as_str())
+            }
+            Resolution::Pinned(id) => Some(id.as_str()),
+            _ => None,
+        };
+        if guide.is_some_and(|id| index.is_scheduled(id)) {
+            self.scheduled_24h += 1;
+        }
         match resolution {
             Resolution::Applied(m) => match m.matcher {
                 Matcher::TvgId => self.tvg_id += 1,
@@ -73,6 +84,10 @@ impl Coverage {
         self.event_guided() + self.guides.as_ref().map_or(0, |g| g.applied() + g.pinned)
     }
 
+    pub fn guided_24h(&self) -> usize {
+        self.event_guided() + self.guides.as_ref().map_or(0, |g| g.scheduled_24h)
+    }
+
     pub fn nothing_scheduled(&self) -> usize {
         self.event_slots.empty_slot + self.event_slots.placeholder_date
     }
@@ -97,7 +112,7 @@ pub fn report(channels: &[Channel], clock: &EventClock, guides: Option<&Guides<'
             None => {
                 coverage.other_channels += 1;
                 if let (Some(g), Some(matches)) = (guides, coverage.guides.as_mut()) {
-                    matches.count(&resolve(channel, g.index, g.overrides));
+                    matches.count(&resolve(channel, g.index, g.overrides), g.index);
                 }
                 continue;
             }
@@ -186,6 +201,8 @@ impl fmt::Display for Coverage {
             row(f, "No guide by override", g.no_guide)?;
             row(f, "Unmatched", g.unmatched)?;
             row(f, "Guide from events and matches", self.guided())?;
+            row(f, "Matches with programmes in next 24 h", g.scheduled_24h)?;
+            row(f, "Guide in the next 24 h", self.guided_24h())?;
         }
         writeln!(f, "Event times read as {}", self.event_zone)
     }

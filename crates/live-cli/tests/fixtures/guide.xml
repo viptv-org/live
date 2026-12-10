@@ -3,5 +3,5 @@
   <channel id="NewsChannel.us"><display-name>News Channel</display-name></channel>
   <channel id="WXXX-DT.us_locals1"><display-name>FOX (WXXX-DT1) Springfield, XX</display-name></channel>
   <channel id="ClassicSitcom.uk"><display-name>Classic Sitcom</display-name></channel>
-  <programme channel="NewsChannel.us" start="20261210120000 +0000" stop="20261210130000 +0000"><title>Noon News</title></programme>
+  <programme channel="NewsChannel.us" start="20261210160000 +0000" stop="20261210170000 +0000"><title>Afternoon News</title></programme>
 </tv>

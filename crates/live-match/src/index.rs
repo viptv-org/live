@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use live_xmltv::GuideChannel;
 use serde::Serialize;
@@ -20,6 +20,7 @@ pub struct GuideIndex {
     loose_ids: HashMap<String, usize>,
     names: HashMap<String, Vec<usize>>,
     call_signs: HashMap<String, Vec<(u8, usize)>>,
+    scheduled: HashSet<usize>,
 }
 
 impl GuideIndex {
@@ -54,6 +55,22 @@ impl GuideIndex {
                 .or_default()
                 .push((found.sub, at));
         }
+    }
+
+    pub fn mark_scheduled(&mut self, id: &str) {
+        if let Some(&at) = self.ids.get(&id_key(id)) {
+            self.scheduled.insert(at);
+        }
+    }
+
+    pub fn is_scheduled(&self, id: &str) -> bool {
+        self.ids
+            .get(&id_key(id))
+            .is_some_and(|at| self.scheduled.contains(at))
+    }
+
+    pub fn scheduled_len(&self) -> usize {
+        self.scheduled.len()
     }
 
     pub fn len(&self) -> usize {
