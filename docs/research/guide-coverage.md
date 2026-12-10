@@ -92,13 +92,14 @@ channels with a programme in the next 24 h. Each row adds to the one above.
 |---|---:|---:|---:|
 | Provider schedule + epgshare01 + event names | 3,550 | 37.7% | |
 | + Pluto, Samsung TV Plus, Plex (US) and Roku from i.mjh.nz | 3,550 | 37.7% | 0 |
-| + those FAST feeds matched by exact name | 3,773 | 40.1% | +223 |
+| + those FAST feeds matched by exact name | 3,765 | 40.0% | +215 |
 | + every iptv-org grabber site, assumed working | ≤4,108 | ≤43.7% | ≤+335 |
 
 - **FAST feeds** match nothing at high confidence: the provider's
   rebroadcast FAST channels (`US | XITE Hits`, `24/7 | Peppa Pig`, bare show
   names) carry no tvg-id and no country prefix the feeds use. 223 of them
-  match one FAST channel by exact name; a sample of 30 were all the same
+  match one FAST channel by exact name (215 with programmes in the next
+  24 h); a sample of 30 were all the same
   channel or show.
 - **Grabbers** add far less than the 1,200 estimated above, because the
   provider schedule and epgshare01 already cover most of those matches. 280
