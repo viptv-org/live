@@ -219,7 +219,7 @@ impl fmt::Display for Probe {
         )?;
         writeln!(
             f,
-            "{:<34}{:>6}{:>8}{:>8}{:>8}{:>10}{:>9}{:>9}",
+            "{:<40}{:>6}{:>8}{:>8}{:>8}{:>10}{:>9}{:>9}",
             "Sample", "n", "failed", "any", "24 h", "progs 24h", "med h", "p90 h"
         )?;
         for (label, c) in [
@@ -228,19 +228,19 @@ impl fmt::Display for Probe {
         ] {
             writeln!(
                 f,
-                "{:<34}{}",
+                "{:<40}{}",
                 format!("{label}: get_short_epg"),
                 c.short_epg
             )?;
             writeln!(
                 f,
-                "{:<34}{}",
+                "{:<40}{}",
                 format!("{label}: get_simple_data_table"),
                 c.simple_data_table
             )?;
             writeln!(
                 f,
-                "{:<34}{:>6}",
+                "{:<40}{:>6}",
                 format!("{label}: gained a 24 h guide"),
                 c.gained_next_24h
             )?;

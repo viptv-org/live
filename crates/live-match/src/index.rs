@@ -17,7 +17,7 @@ pub struct GuideRef {
 pub struct GuideIndex {
     guides: Vec<GuideRef>,
     ids: HashMap<String, usize>,
-    loose_ids: HashMap<String, usize>,
+    loose_ids: HashMap<String, Vec<usize>>,
     names: HashMap<String, Vec<usize>>,
     call_signs: HashMap<String, Vec<(u8, usize)>>,
     scheduled: HashSet<usize>,
@@ -37,7 +37,7 @@ impl GuideIndex {
         });
         self.ids.insert(id_key, at);
         if let Some(loose) = loose_id(&channel.id) {
-            self.loose_ids.entry(loose).or_insert(at);
+            self.loose_ids.entry(loose).or_default().push(at);
         }
         for name in &channel.names {
             let key = name_key(name).key;
@@ -85,8 +85,12 @@ impl GuideIndex {
         self.ids.get(&id_key(id)).map(|&i| &self.guides[i])
     }
 
-    pub fn by_loose_id(&self, id: &str) -> Option<&GuideRef> {
-        self.loose_ids.get(&loose_id(id)?).map(|&i| &self.guides[i])
+    pub fn by_loose_id(&self, id: &str) -> impl Iterator<Item = &GuideRef> {
+        loose_id(id)
+            .and_then(|k| self.loose_ids.get(&k))
+            .into_iter()
+            .flatten()
+            .map(|&i| &self.guides[i])
     }
 
     pub fn by_name(&self, key: &str) -> impl Iterator<Item = &GuideRef> {
@@ -97,12 +101,11 @@ impl GuideIndex {
             .map(|&i| &self.guides[i])
     }
 
-    pub fn by_call_sign(&self, call: &str) -> Option<&GuideRef> {
-        self.call_signs
-            .get(call)?
-            .iter()
-            .min_by_key(|(sub, at)| (u8::from(*sub > 1), *sub, *at))
-            .map(|&(_, i)| &self.guides[i])
+    pub fn by_call_sign(&self, call: &str) -> Vec<&GuideRef> {
+        let mut found: Vec<(u8, usize)> = self.call_signs.get(call).cloned().unwrap_or_default();
+        found.sort_by_key(|(sub, at)| (u8::from(*sub > 1), *sub, *at));
+        found.dedup_by_key(|(_, at)| *at);
+        found.into_iter().map(|(_, i)| &self.guides[i]).collect()
     }
 }
 

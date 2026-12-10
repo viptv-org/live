@@ -85,51 +85,74 @@ pub fn resolve(channel: &Channel, index: &GuideIndex, overrides: &Overrides) -> 
 }
 
 pub fn best(channel: &Channel, index: &GuideIndex) -> Option<Match> {
-    let found = |guide: &GuideRef, matcher, shift_hours| Match {
-        guide: guide.clone(),
-        matcher,
-        shift_hours,
+    let all = candidates(channel, index);
+    let pick = |confidence: Confidence| {
+        let mut of = all.iter().filter(|m| m.confidence() == confidence);
+        of.clone()
+            .find(|m| index.is_scheduled(&m.guide.id))
+            .or_else(|| of.next())
+    };
+    pick(Confidence::High)
+        .or_else(|| pick(Confidence::Medium))
+        .cloned()
+}
+
+pub fn candidates(channel: &Channel, index: &GuideIndex) -> Vec<Match> {
+    let mut out: Vec<Match> = Vec::new();
+    let mut add = |guide: &GuideRef, matcher, shift_hours| {
+        if !out.iter().any(|m| m.guide.id == guide.id) {
+            out.push(Match {
+                guide: guide.clone(),
+                matcher,
+                shift_hours,
+            });
+        }
     };
     if let Some(tvg_id) = channel.tvg_id.as_deref() {
-        if let Some(g) = index.by_id(tvg_id) {
-            return Some(found(g, Matcher::TvgId, 0));
-        }
-        if let Some(g) = index.by_loose_id(tvg_id) {
-            return Some(found(g, Matcher::TvgId, 0));
-        }
-        if let Some(g) = west_base(tvg_id)
-            .and_then(|base| index.by_id(&base).or_else(|| index.by_loose_id(&base)))
+        for g in index
+            .by_id(tvg_id)
+            .into_iter()
+            .chain(index.by_loose_id(tvg_id))
         {
-            return Some(found(g, Matcher::FeedVariant, WEST_SHIFT_HOURS));
+            add(g, Matcher::TvgId, 0);
+        }
+        if let Some(base) = west_base(tvg_id) {
+            for g in index
+                .by_id(&base)
+                .into_iter()
+                .chain(index.by_loose_id(&base))
+            {
+                add(g, Matcher::FeedVariant, WEST_SHIFT_HOURS);
+            }
         }
     }
-    if let Some(g) = call_sign(&channel.name).and_then(|c| index.by_call_sign(&c)) {
-        return Some(found(g, Matcher::CallSign, 0));
+    if let Some(call) = call_sign(&channel.name) {
+        for g in index.by_call_sign(&call) {
+            add(g, Matcher::CallSign, 0);
+        }
     }
     let key = name_key(&channel.name);
     if key.key.is_empty() {
-        return None;
+        return out;
     }
     let mut keys = vec![(key.key.clone(), 0)];
     if key.feed == Feed::West {
         keys.push((key.base.clone(), WEST_SHIFT_HOURS));
     }
-    if let Some(country) = channel_country(&channel.name) {
-        for (k, shift) in &keys {
-            if let Some(g) = index
-                .by_name(k)
-                .find(|g| g.country.as_deref() == Some(country))
-            {
-                return Some(found(g, Matcher::CountryName, *shift));
+    let country = channel_country(&channel.name);
+    for (k, shift) in &keys {
+        for g in index.by_name(k) {
+            if country.is_some() && g.country.as_deref() == country {
+                add(g, Matcher::CountryName, *shift);
             }
         }
     }
-    keys.iter().find_map(|(k, shift)| {
-        index
-            .by_name(k)
-            .next()
-            .map(|g| found(g, Matcher::AnyName, *shift))
-    })
+    for (k, shift) in &keys {
+        for g in index.by_name(k) {
+            add(g, Matcher::AnyName, *shift);
+        }
+    }
+    out
 }
 
 fn west_base(tvg_id: &str) -> Option<String> {
