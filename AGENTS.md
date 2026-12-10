@@ -5,7 +5,7 @@ Rust workspace for VIPTV live TV guides. Read [PLAN.md](PLAN.md) first.
 | Crate | Owns |
 |---|---|
 | `live-model` | `Channel`, `Programme`, `GuideSource` shared by every crate |
-| `live-events` | Event-slot channel names parsed into one programme or "Nothing scheduled" |
+| `live-events` | Event-slot channel names parsed into one programme or "Nothing scheduled", and a display name (`ESPN+ 67 · A vs. B`) |
 | `live-xmltv` | Streaming XMLTV reader (plain or gzip) with channel and time-window filters |
 | `live-match` | Name keys, country prefixes, call signs, the matcher chain and per-channel overrides |
 | `live-sources` | epgshare01 and i.mjh.nz feeds fetched at most every 12 h with conditional requests, keeping the last good file; Xtream API calls for the probe |
