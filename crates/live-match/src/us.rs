@@ -40,14 +40,16 @@ fn group_conflict(group: &str, edition: Feed) -> bool {
         .and_then(|c| c.get(1))
         .map_or(group, |m| m.as_str());
     let lower = category.to_ascii_lowercase();
-    let prefix = lower
-        .trim_start_matches(['|', ' '])
-        .split(|c: char| !c.is_ascii_alphabetic())
-        .next()
-        .unwrap_or_default();
-    prefix_country(prefix).is_some_and(|c| c != "us")
-        || DELAY.is_match(category)
-        || opposite_editions(edition, name::feed_label(category).feed)
+    lower.split('|').map(str::trim).any(|segment| {
+        let prefix = segment.split_whitespace().next().unwrap_or_default();
+        let word = prefix != segment && matches!(prefix, "my" | "in" | "it" | "me" | "no" | "is");
+        (!word && prefix_country(prefix).is_some_and(|c| c != "us"))
+            || matches!(
+                segment,
+                "canada" | "mexico" | "united kingdom" | "france" | "germany"
+            )
+            || opposite_editions(edition, name::feed_label(segment).feed)
+    }) || DELAY.is_match(category)
         || lower.contains("24/7")
         || lower.contains("24x7")
         || lower.split(|c: char| !c.is_ascii_alphabetic()).any(|word| {

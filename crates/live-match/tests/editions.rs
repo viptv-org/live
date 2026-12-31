@@ -68,8 +68,10 @@ fn a_schedule_gap_does_not_turn_a_distinct_station_into_an_alias() {
         assert_withheld(&ch, &index);
         index.add("linear", &guide("native.us", "Example Channel West"));
         index.mark_scheduled("native.us");
-        assert!(matches!(resolve(&ch, &index, &Overrides::default()), Resolution::Applied(m)
-            if m.guide.id == "native.us" && m.shift_hours == 0));
+        assert!(
+            matches!(resolve(&ch, &index, &Overrides::default()), Resolution::Applied(m)
+            if m.guide.id == "native.us" && m.shift_hours == 0)
+        );
     }
 }
 
@@ -162,11 +164,22 @@ fn a_delayed_or_opposite_group_cannot_confirm_a_station_edition() {
             "USA | Movies (Delayed)",
             "US | Family East",
             "US | Movies (E)",
+            "USA | Family | CA",
+            "USA | Family | Canada",
+            "US | East | Family",
+            "USA | Family | FR",
+            "US | Family | MX",
+            "USA | Family | DE | HD",
         ] {
             ch.group = Some(group.to_owned());
             assert_withheld(&ch, &index);
         }
-        for group in ["US | Family Pacific", "US | East Coast Movies"] {
+        for group in [
+            "US | Family Pacific",
+            "US | East Coast Movies",
+            "US | West Palm Beach",
+            "USA | MY NETWORK",
+        ] {
             ch.group = Some(group.to_owned());
             assert!(
                 matches!(resolve(&ch, &index, &Overrides::default()), Resolution::Applied(m)
@@ -212,10 +225,18 @@ fn article_matching_never_removes_station_or_market_qualifiers() {
 fn country_codes_inside_a_local_group_do_not_override_the_call_sign() {
     let index = scheduled(&[("WXYZ-DT.us_locals1", "Example Affiliate (WXYZ)")]);
     let mut ch = channel("USA MyTV (WXYZ)", "wxyz.us");
-    ch.group = Some("USA | LOCAL - CW & MY".to_owned());
-    assert!(
-        matches!(resolve(&ch, &index, &Overrides::default()), Resolution::Applied(m) if m.matcher == Matcher::CallSign)
-    );
+    for group in [
+        "USA | LOCAL - CW & MY",
+        "USA | MY NETWORK",
+        "US | West Palm Beach",
+    ] {
+        ch.group = Some(group.to_owned());
+        assert!(
+            matches!(resolve(&ch, &index, &Overrides::default()), Resolution::Applied(m) if m.matcher == Matcher::CallSign)
+        );
+    }
+    ch.group = Some("US | Family | CA".to_owned());
+    assert_withheld(&ch, &index);
 }
 
 #[test]
