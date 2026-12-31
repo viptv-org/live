@@ -107,8 +107,8 @@ pub fn candidates(channel: &Channel, index: &GuideIndex) -> Vec<Match> {
     let short_west = name::short_feed(&channel.name) == Some(Feed::West);
     let mut out: Vec<Match> = Vec::new();
     let mut add = |guide: &GuideRef, matcher: Matcher, shift_hours| {
-        if guide.country.as_deref() == Some("us") {
-            let Some(edition) = index.edition(guide) else {
+        if let Some(station) = index.us_station(guide) {
+            let Some(edition) = station.edition else {
                 return;
             };
             if west_label && shift_hours == 0 && edition != Feed::West {

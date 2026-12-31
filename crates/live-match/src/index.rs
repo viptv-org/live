@@ -4,7 +4,7 @@ use live_xmltv::GuideChannel;
 use serde::Serialize;
 
 use crate::callsign::guide_call_signs;
-use crate::{Feed, guide_country, name_key};
+use crate::{guide_country, name_key, us};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct GuideRef {
@@ -20,7 +20,7 @@ pub struct GuideIndex {
     ids: HashMap<String, usize>,
     loose_ids: HashMap<String, Vec<usize>>,
     names: HashMap<String, Vec<usize>>,
-    editions: Vec<Option<Feed>>,
+    us_stations: HashMap<usize, us::Station>,
     call_signs: HashMap<String, Vec<(u8, usize)>>,
     scheduled: HashSet<usize>,
 }
@@ -50,15 +50,12 @@ impl GuideIndex {
         if let Some(loose) = loose_id(&channel.id) {
             self.loose_ids.entry(loose).or_default().push(at);
         }
-        let mut edition = Some(Feed::Main);
+        if self.guides[at].country.as_deref() == Some("us") {
+            self.us_stations
+                .insert(at, us::Station::from_guide(channel));
+        }
         for name in &channel.names {
-            let name = name_key(name);
-            if name.feed != Feed::Main {
-                edition = edition
-                    .filter(|f| *f == Feed::Main || *f == name.feed)
-                    .map(|_| name.feed);
-            }
-            let key = name.key;
+            let key = name_key(name).key;
             if key.is_empty() {
                 continue;
             }
@@ -67,7 +64,6 @@ impl GuideIndex {
                 entry.push(at);
             }
         }
-        self.editions.push(edition);
         for found in guide_call_signs(&channel.id, &channel.names) {
             self.call_signs
                 .entry(found.call)
@@ -104,8 +100,8 @@ impl GuideIndex {
         self.ids.get(&id_key(id)).map(|&i| &self.guides[i])
     }
 
-    pub(crate) fn edition(&self, guide: &GuideRef) -> Option<Feed> {
-        self.editions[*self.ids.get(&id_key(&guide.id))?]
+    pub(crate) fn us_station(&self, guide: &GuideRef) -> Option<&us::Station> {
+        self.us_stations.get(self.ids.get(&id_key(&guide.id))?)
     }
 
     pub fn by_loose_id(&self, id: &str) -> impl Iterator<Item = &GuideRef> {

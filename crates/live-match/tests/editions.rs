@@ -30,6 +30,56 @@ fn scheduled(guides: &[(&str, &str)]) -> GuideIndex {
 const PACIFIC: (&str, &str) = ("Example.Movies.(Pacific).us2", "Example Movies (Pacific)");
 const EAST: (&str, &str) = ("examplemovies.us", "Example Movies (E)");
 
+fn assert_withheld(ch: &Channel, index: &GuideIndex) {
+    let result = resolve(ch, index, &Overrides::default());
+    assert!(
+        !matches!(result, Resolution::Applied(_)),
+        "applied an unsafe guide to {ch:?}: {result:?}"
+    );
+}
+
+#[test]
+fn alternate_country_labels_need_a_specific_station_and_an_exact_edition() {
+    for (label, id, name) in [
+        ("USA Network", "network.us", "Network"),
+        ("USA News", "news.us", "News"),
+        ("USA Action", "action.us", "Action"),
+        ("USA ABC", "abc.us", "ABC"),
+        ("USA 24", "24.us", "24"),
+        (
+            "USA Example News (Español)",
+            "examplenews.us",
+            "Example News",
+        ),
+        (
+            "USA Example News",
+            "examplenews.us",
+            "Example News (Español)",
+        ),
+        ("USA Example TV News", "examplenews.us", "Example News"),
+        ("USA Example TV News", "exampletvnews.us", "Example News"),
+        ("USA Example News (+1)", "examplenews.us", "Example News"),
+        ("USA Example News", "examplenews.us", "Example News (+1)"),
+        (
+            "USA Example News (Central)",
+            "examplenews.us",
+            "Example News",
+        ),
+        (
+            "US: Example News - West East",
+            "examplenewswest.us",
+            "Example News Pacific",
+        ),
+        ("USA Example News [Alt]", "examplenews.us", "Example News"),
+        ("USA Example News", "examplekids.us", "Example News"),
+        ("USA Example News", "examplenews.ca", "Example News"),
+        ("USA Example News", "examplenews.us", "Example News!"),
+    ] {
+        let index = scheduled(&[("public.us2", name)]);
+        assert_withheld(&channel(label, id), &index);
+    }
+}
+
 #[test]
 fn a_shared_id_never_puts_east_programmes_on_the_west_channel() {
     for guides in [[EAST, PACIFIC], [PACIFIC, EAST]] {

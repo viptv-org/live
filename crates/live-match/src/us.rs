@@ -1,9 +1,10 @@
 use std::sync::LazyLock;
 
 use live_model::Channel;
+use live_xmltv::GuideChannel;
 use regex::Regex;
 
-use crate::{GuideIndex, GuideRef, guide_country, name_key};
+use crate::{Feed, GuideIndex, GuideRef, guide_country, name_key};
 
 static LABEL: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)^(?:\|\s*usa?\s*\||usa?\s*[:|]|usa\s+)\s*(?<station>[^|:]+)$")
@@ -13,6 +14,68 @@ static LABEL: LazyLock<Regex> = LazyLock::new(|| {
 static GROUP: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)^(?:(?:\|\s*)?usa?\s*\||am\s*\|\s*usa\s+)").unwrap_or_else(|e| panic!("{e}"))
 });
+
+static STATION: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"(?ix)^
+        (?<base>[a-z0-9]+(?:\s+[a-z0-9]+)*?)
+        (?:\s+(?:east|west|pacific|\((?:east|west|pacific|[ew])\)))?
+        (?:\s+(?:[uf]?hd|sd|4k))?$",
+    )
+    .unwrap_or_else(|e| panic!("{e}"))
+});
+
+pub(crate) struct Station {
+    pub(crate) edition: Option<Feed>,
+    name: Option<String>,
+}
+
+impl Station {
+    pub(crate) fn from_guide(guide: &GuideChannel) -> Self {
+        let mut edition = Some(Feed::Main);
+        for name in &guide.names {
+            let feed = name_key(name).feed;
+            if feed != Feed::Main {
+                edition = edition
+                    .filter(|f| *f == Feed::Main || *f == feed)
+                    .map(|_| feed);
+            }
+        }
+        let mut names = guide.names.iter().map(|name| station_name(name));
+        let name = names
+            .next()
+            .flatten()
+            .filter(|first| names.all(|n| n.as_ref() == Some(first)));
+        Self { edition, name }
+    }
+}
+
+fn station_name(label: &str) -> Option<String> {
+    let captures = STATION.captures(label.trim())?;
+    let base = captures.name("base")?.as_str().to_ascii_lowercase();
+    let generic = [
+        "news",
+        "sports",
+        "tv",
+        "network",
+        "music",
+        "kids",
+        "movies",
+        "channel",
+        "family",
+        "action",
+        "comedy",
+        "entertainment",
+    ];
+    if base.len() < 5
+        || !base
+            .split_whitespace()
+            .any(|word| word.bytes().any(|b| b.is_ascii_alphabetic()) && !generic.contains(&word))
+    {
+        return None;
+    }
+    Some(base)
+}
 
 pub(crate) fn scheduled_station<'a>(
     channel: &Channel,
@@ -27,15 +90,26 @@ pub(crate) fn scheduled_station<'a>(
         .captures(channel.name.trim())?
         .name("station")?
         .as_str();
+    let station = station_name(name)?;
     let key = name_key(name);
     let (stem, _) = id.rsplit_once('.')?;
     let stem = stem.to_ascii_lowercase();
-    if stem != key.base && stem != key.key {
+    let base = station.replace(' ', "");
+    let suffix = stem.strip_prefix(&base)?;
+    if !matches!(
+        (key.feed, suffix),
+        (_, "") | (Feed::East, "east") | (Feed::West, "west" | "pacific")
+    ) {
         return None;
     }
     let mut found = index
         .by_name(&key.key)
-        .filter(|g| !g.fast && g.country.as_deref() == Some("us") && index.is_scheduled(&g.id));
+        .filter(|g| !g.fast && index.is_scheduled(&g.id))
+        .filter(|g| {
+            index
+                .us_station(g)
+                .is_some_and(|s| s.name.as_ref() == Some(&station))
+        });
     let only = found.next()?;
     found.next().is_none().then_some(only)
 }
