@@ -35,26 +35,49 @@ pub(crate) fn has_variant(name: &str) -> bool {
     })
 }
 
-static TERMINAL_FEED: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(
-        r"(?ix)
-        (?:\(\s*(east|west|pacific|[ew])\s*\)|\b(east|west|pacific)\b)
-        \s*(?:(?:u|f)?hd|sd|4k)?\s*$",
-    )
-    .unwrap_or_else(|e| panic!("{e}"))
+static QUALITY: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)(?:\b(?:[uf]?hd|sd|4k)|\[(?:[uf]?hd|sd|4k)\]|\((?:[uf]?hd|sd|4k)\))$")
+        .unwrap_or_else(|e| panic!("{e}"))
 });
 
-pub(crate) fn terminal_feed(name: &str) -> (Feed, bool) {
+fn without_quality(label: &str) -> &str {
+    let label = label.trim();
+    QUALITY
+        .find(label)
+        .map_or(label, |m| label[..m.start()].trim_end())
+}
+
+static TERMINAL_FEED: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)(?:\(\s*(east|west|pacific|[ew])\s*\)|\b(east|west|pacific))$")
+        .unwrap_or_else(|e| panic!("{e}"))
+});
+
+pub(crate) struct FeedLabel<'a> {
+    pub(crate) base: &'a str,
+    pub(crate) feed: Feed,
+    pub(crate) short: bool,
+}
+
+pub(crate) fn feed_label(name: &str) -> FeedLabel<'_> {
+    let name = without_quality(name);
     let Some(captures) = TERMINAL_FEED.captures(name) else {
-        return (Feed::Main, false);
+        return FeedLabel {
+            base: name,
+            feed: Feed::Main,
+            short: false,
+        };
     };
-    let (_, [marker]) = captures.extract();
+    let (suffix, [marker]) = captures.extract();
     let feed = if marker.eq_ignore_ascii_case("east") || marker.eq_ignore_ascii_case("e") {
         Feed::East
     } else {
         Feed::West
     };
-    (feed, marker.len() == 1)
+    FeedLabel {
+        base: without_quality(&name[..name.len() - suffix.len()]),
+        feed,
+        short: marker.len() == 1,
+    }
 }
 
 pub fn name_key(name: &str) -> NameKey {
@@ -93,7 +116,7 @@ fn feed(folded: &str) -> Feed {
     } else if words.contains(&"east") {
         Feed::East
     } else {
-        terminal_feed(folded).0
+        feed_label(folded).feed
     }
 }
 

@@ -31,6 +31,33 @@ const PACIFIC: (&str, &str) = ("Example.Movies.(Pacific).us2", "Example Movies (
 const EAST: (&str, &str) = ("examplemovies.us", "Example Movies (E)");
 
 #[test]
+fn only_one_compatible_scheduled_linear_identity_can_win() {
+    let other = ("second.us2", "Example Movies (W)");
+    for label in ["USA Example Movies West", "US | Example Movies West"] {
+        let ch = channel(label, "examplemovieswest.us");
+        for guides in [[PACIFIC, other], [other, PACIFIC]] {
+            let mut index = GuideIndex::default();
+            for (id, display) in guides {
+                index.add("public", &guide(id, display));
+            }
+            index.add_fast("service", &guide("fast.us", PACIFIC.1));
+            index.mark_scheduled("fast.us");
+            assert_withheld(&ch, &index);
+            index.mark_scheduled(PACIFIC.0);
+            assert!(
+                matches!(resolve(&ch, &index, &Overrides::default()), Resolution::Applied(m) if m.guide.id == PACIFIC.0)
+            );
+            index.mark_scheduled(other.0);
+            assert_withheld(&ch, &index);
+        }
+    }
+    let ch = channel("USA Example Movies West", "examplemovieswest.us");
+    for id in ["examplemovieseast.us", "wrong.ca"] {
+        assert_withheld(&ch, &scheduled(&[(id, PACIFIC.1)]));
+    }
+}
+
+#[test]
 fn legacy_candidates_cannot_bypass_conflicting_market_or_edition_evidence() {
     let index = scheduled(&[EAST, PACIFIC]);
     for (name, id, group) in [
@@ -98,6 +125,22 @@ fn established_us_labels_prefer_a_native_west_guide_over_the_shifted_base() {
 }
 
 #[test]
+fn compatible_west_id_spellings_prefer_the_native_guide() {
+    let index = scheduled(&[EAST, PACIFIC]);
+    for id in [
+        "ExampleMovies-West.us",
+        "ExampleMovies-West.us@HD",
+        "ExampleMovies_Pacific.us",
+    ] {
+        let ch = channel("USA Example Movies West", id);
+        assert!(
+            matches!(resolve(&ch, &index, &Overrides::default()), Resolution::Applied(m) if m.guide.id == PACIFIC.0 && m.shift_hours == 0),
+            "{id}"
+        );
+    }
+}
+
+#[test]
 fn quality_tags_can_precede_or_follow_the_feed_qualifier() {
     for display in [
         "Example Movies HD (Pacific)",
@@ -128,11 +171,12 @@ fn a_west_marker_is_not_a_call_sign_or_a_city_edition() {
             assert_withheld(&ch, &index);
         }
     }
-    let locals = scheduled(&[("WXYZ.us_locals1", "Example Affiliate (WXYZ)")]);
+    let locals = scheduled(&[("local.us_locals1", "Example (West) (WXYZ)")]);
     for label in [
         "West Palm Beach (WXYZ)",
         "West Des Moines (WXYZ)",
         "West Michigan (WXYZ)",
+        "US | Example (West) (WXYZ)",
     ] {
         let ch = Channel::named("1", label);
         assert!(
@@ -241,6 +285,8 @@ fn a_shared_id_never_puts_east_programmes_on_the_west_channel() {
         let index = scheduled(&guides);
         for (label, guide_id) in [
             ("USA Example Movies West", PACIFIC.0),
+            ("USA Example Movies West [HD]", PACIFIC.0),
+            ("US | Example Movies West (HD)", PACIFIC.0),
             ("USA Example Movies (W)", PACIFIC.0),
             ("US | Example Movies (W) HD", PACIFIC.0),
             ("USA Example Movies (E)", EAST.0),

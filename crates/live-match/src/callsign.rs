@@ -64,7 +64,10 @@ pub(crate) fn guide_call_signs(id: &str, names: &[String]) -> Vec<GuideCallSign>
         }
     }
     for name in names {
-        if let Some(c) = IN_BRACKETS.captures(&name.to_uppercase()) {
+        if let Some(c) = IN_BRACKETS
+            .captures_iter(&name.to_uppercase())
+            .find(|c| station_call(c).is_some())
+        {
             push(&mut found, &c);
         }
     }

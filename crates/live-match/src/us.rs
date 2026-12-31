@@ -40,15 +40,15 @@ fn group_conflict(group: &str) -> bool {
 
 pub(crate) struct Evidence<'a> {
     pub(crate) native: Option<&'a GuideRef>,
-    edition: Feed,
-    short: bool,
+    label: name::FeedLabel<'a>,
+    require_native: bool,
     conflict: bool,
     variant: bool,
 }
 
 impl<'a> Evidence<'a> {
-    pub(crate) fn new(channel: &Channel, index: &'a GuideIndex) -> Self {
-        let (edition, short) = name::terminal_feed(&channel.name);
+    pub(crate) fn new(channel: &'a Channel, index: &'a GuideIndex) -> Self {
+        let label = name::feed_label(&channel.name);
         let us = LABEL.is_match(channel.name.trim());
         let id = channel.tvg_id.as_deref().unwrap_or_default();
         let conflict = us
@@ -56,7 +56,7 @@ impl<'a> Evidence<'a> {
                 || channel.group.as_deref().is_some_and(group_conflict)
                 || DELAY.is_match(&channel.name)
                 || matches!(
-                    (edition, id_edition(id)),
+                    (label.feed, id_edition(id)),
                     (Feed::West, Feed::East) | (Feed::East, Feed::West)
                 ));
         let variant = us && name::has_variant(&channel.name);
@@ -65,17 +65,19 @@ impl<'a> Evidence<'a> {
         } else {
             scheduled_station(channel, index)
         };
+        let require_native = label.feed == Feed::West
+            && (label.short || (us && guide_country(id).as_deref() == Some("us")));
         Self {
             native,
-            edition,
-            short,
+            label,
+            require_native,
             conflict,
             variant,
         }
     }
 
     pub(crate) fn allows_name_shift(&self) -> bool {
-        self.edition == Feed::West && !self.short
+        self.label.feed == Feed::West && !self.label.short
     }
 
     pub(crate) fn allows(
@@ -93,8 +95,7 @@ impl<'a> Evidence<'a> {
             Matcher::CountryName | Matcher::FastName | Matcher::FeedVariant
         );
         if by_name
-            && (self.variant
-                || (self.short && self.edition == Feed::West && self.native != Some(guide)))
+            && (self.variant || (self.require_native && shift == 0 && self.native != Some(guide)))
         {
             return false;
         }
@@ -104,10 +105,10 @@ impl<'a> Evidence<'a> {
         let Some(edition) = station.edition else {
             return false;
         };
-        if self.edition == Feed::West && shift == 0 && edition != Feed::West {
+        if self.label.feed == Feed::West && shift == 0 && edition != Feed::West {
             return false;
         }
-        edition != Feed::West || (self.edition != Feed::East && shift == 0)
+        edition != Feed::West || (self.label.feed != Feed::East && shift == 0)
     }
 }
 
@@ -125,17 +126,6 @@ fn id_edition(id: &str) -> Feed {
     }
 }
 
-static STATION: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(
-        r"(?ix)^
-        (?<base>[a-z0-9]+(?:\s+[a-z0-9]+)*?)
-        (?:\s+(?:[uf]?hd|sd|4k))?
-        (?:\s+(?:east|west|pacific|\((?:east|west|pacific|[ew])\)))?
-        (?:\s+(?:[uf]?hd|sd|4k))?$",
-    )
-    .unwrap_or_else(|e| panic!("{e}"))
-});
-
 pub(crate) struct Station {
     pub(crate) edition: Option<Feed>,
     name: Option<String>,
@@ -143,9 +133,9 @@ pub(crate) struct Station {
 
 impl Station {
     pub(crate) fn from_guide(guide: &GuideChannel) -> Self {
-        let mut edition = Some(Feed::Main);
+        let mut edition = Some(id_edition(&guide.id));
         for name in &guide.names {
-            let feed = crate::name::terminal_feed(name).0;
+            let feed = name::feed_label(name).feed;
             if feed != Feed::Main {
                 edition = edition
                     .filter(|f| *f == Feed::Main || *f == feed)
@@ -162,8 +152,10 @@ impl Station {
 }
 
 fn station_name(label: &str) -> Option<String> {
-    let captures = STATION.captures(label.trim())?;
-    let base = captures.name("base")?.as_str().to_ascii_lowercase();
+    let base = name::feed_label(label).base.to_ascii_lowercase();
+    if !base.bytes().all(|b| b.is_ascii_alphanumeric() || b == b' ') {
+        return None;
+    }
     let generic = [
         "news",
         "sports",
@@ -190,8 +182,9 @@ fn station_name(label: &str) -> Option<String> {
 
 fn scheduled_station<'a>(channel: &Channel, index: &'a GuideIndex) -> Option<&'a GuideRef> {
     let id = channel.tvg_id.as_deref()?;
-    let established_west = crate::us_relay(&channel.name)
-        && crate::name::terminal_feed(&channel.name) == (Feed::West, false);
+    let label = name::feed_label(&channel.name);
+    let established_west =
+        crate::us_relay(&channel.name) && label.feed == Feed::West && !label.short;
     if !channel
         .group
         .as_deref()
@@ -206,10 +199,24 @@ fn scheduled_station<'a>(channel: &Channel, index: &'a GuideIndex) -> Option<&'a
         .as_str();
     let station = station_name(name)?;
     let key = name_key(name);
+    let id = match id.split_once('@') {
+        Some((id, tag))
+            if matches!(
+                tag.to_ascii_lowercase().as_str(),
+                "hd" | "fhd" | "uhd" | "sd" | "4k"
+            ) =>
+        {
+            id
+        }
+        Some(_) => return None,
+        None => id,
+    };
     let (stem, _) = id.rsplit_once('.')?;
     let stem = stem.to_ascii_lowercase();
     let base = station.replace(' ', "");
-    let suffix = stem.strip_prefix(&base)?;
+    let suffix = stem
+        .strip_prefix(&base)?
+        .trim_start_matches(['-', '_', ' ']);
     if !matches!(
         (key.feed, suffix),
         (_, "") | (Feed::East, "east") | (Feed::West, "west" | "pacific")
