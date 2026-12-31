@@ -27,6 +27,20 @@ static BRACKETS: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"\([^)]*\)|\[[^\]]*\]|\{[^}]*\}").unwrap_or_else(|e| panic!("{e}"))
 });
 
+static SHORT_FEED: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)\(\s*([ew])\s*\)\s*(?:(?:u|f)?hd|sd|4k)?\s*$")
+        .unwrap_or_else(|e| panic!("{e}"))
+});
+
+pub(crate) fn short_feed(name: &str) -> Option<Feed> {
+    let marker = SHORT_FEED.captures(name)?.get(1)?.as_str();
+    Some(if marker.eq_ignore_ascii_case("w") {
+        Feed::West
+    } else {
+        Feed::East
+    })
+}
+
 pub fn name_key(name: &str) -> NameKey {
     let last = name.rsplit('|').next().unwrap_or(name);
     let folded: String = last
@@ -63,7 +77,7 @@ fn feed(folded: &str) -> Feed {
     } else if words.contains(&"east") {
         Feed::East
     } else {
-        Feed::Main
+        short_feed(folded).unwrap_or(Feed::Main)
     }
 }
 

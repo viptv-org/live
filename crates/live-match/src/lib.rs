@@ -101,8 +101,26 @@ pub fn best(channel: &Channel, index: &GuideIndex) -> Option<Match> {
 }
 
 pub fn candidates(channel: &Channel, index: &GuideIndex) -> Vec<Match> {
+    let key = name_key(&channel.name);
+    let native = us::scheduled_station(channel, index);
+    let west_label = key.feed == Feed::West;
+    let short_west = name::short_feed(&channel.name) == Some(Feed::West);
     let mut out: Vec<Match> = Vec::new();
-    let mut add = |guide: &GuideRef, matcher, shift_hours| {
+    let mut add = |guide: &GuideRef, matcher: Matcher, shift_hours| {
+        if guide.country.as_deref() == Some("us") {
+            let Some(edition) = index.edition(guide) else {
+                return;
+            };
+            if west_label && shift_hours == 0 && edition != Feed::West {
+                return;
+            }
+            if edition == Feed::West && (key.feed == Feed::East || shift_hours != 0) {
+                return;
+            }
+            if short_west && matcher != Matcher::TvgId && native != Some(guide) {
+                return;
+            }
+        }
         if !out.iter().any(|m| m.guide.id == guide.id) {
             out.push(Match {
                 guide: guide.clone(),
@@ -119,7 +137,7 @@ pub fn candidates(channel: &Channel, index: &GuideIndex) -> Vec<Match> {
         {
             add(g, Matcher::TvgId, 0);
         }
-        if let Some(g) = us::scheduled_station(channel, index) {
+        if let Some(g) = native {
             add(g, Matcher::CountryName, 0);
         }
         if let Some(base) = west_base(tvg_id) {
@@ -137,15 +155,14 @@ pub fn candidates(channel: &Channel, index: &GuideIndex) -> Vec<Match> {
             add(g, Matcher::CallSign, 0);
         }
     }
-    let key = name_key(&channel.name);
     if key.key.is_empty() {
         return out;
     }
     let mut keys = vec![(key.key.clone(), 0)];
-    if key.feed == Feed::West {
+    let country = channel_country(&channel.name);
+    if west_label && !short_west && (channel.tvg_id.is_none() || country != Some("us")) {
         keys.push((key.base.clone(), WEST_SHIFT_HOURS));
     }
-    let country = channel_country(&channel.name);
     for (k, shift) in &keys {
         for g in index.by_name(k) {
             if country.is_some() && g.country.as_deref() == country {
