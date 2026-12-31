@@ -31,6 +31,23 @@ const PACIFIC: (&str, &str) = ("Example.Movies.(Pacific).us2", "Example Movies (
 const EAST: (&str, &str) = ("examplemovies.us", "Example Movies (E)");
 
 #[test]
+fn quality_tags_can_precede_or_follow_the_feed_qualifier() {
+    for display in [
+        "Example Movies HD (Pacific)",
+        "Example Movies (Pacific) HD",
+        "Example Movies (W)",
+    ] {
+        let index = scheduled(&[(PACIFIC.0, display), EAST]);
+        let ch = channel("USA Example Movies FHD West", "examplemovieswest.us");
+        let result = resolve(&ch, &index, &Overrides::default());
+        assert!(
+            matches!(&result, Resolution::Applied(m) if m.guide.id == PACIFIC.0 && m.shift_hours == 0),
+            "{display}: {result:?}"
+        );
+    }
+}
+
+#[test]
 fn a_west_marker_is_not_a_call_sign_or_a_city_edition() {
     let foreign = ("trail.ca", "Cedar Trail (West)");
     let unrelated = ("river.us", "River Drama (West)");
@@ -64,6 +81,49 @@ fn assert_withheld(ch: &Channel, index: &GuideIndex) {
         !matches!(result, Resolution::Applied(_)),
         "applied an unsafe guide to {ch:?}: {result:?}"
     );
+}
+
+#[test]
+fn a_us_linear_group_must_corroborate_alternative_country_labels() {
+    let index = scheduled(&[PACIFIC]);
+    let mut ch = channel("USA Example Movies West", "examplemovieswest.us");
+    for group in [
+        "USA | Family",
+        "| US | Kids",
+        "US | Movies",
+        "AM | USA FAMILY",
+    ] {
+        ch.group = Some(group.to_owned());
+        assert!(
+            matches!(
+                resolve(&ch, &index, &Overrides::default()),
+                Resolution::Applied(_)
+            ),
+            "{group}"
+        );
+    }
+    for group in [
+        "",
+        "Family",
+        "CA | Family",
+        "US | CA | Movies",
+        "USA | PPV",
+        "US | Events",
+        "US | 24/7 Movies",
+        "USA | FAST",
+        "USA | Loops",
+        "USA | Music Choice",
+        "AM | USA EVENT 1",
+        "USA | UK Sports",
+    ] {
+        ch.group = Some(group.to_owned());
+        assert_withheld(&ch, &index);
+    }
+    ch.group = None;
+    assert_withheld(&ch, &index);
+    let mut no_id = channel("USA Example Movies West", "");
+    no_id.tvg_id = None;
+    assert_withheld(&no_id, &index);
 }
 
 #[test]

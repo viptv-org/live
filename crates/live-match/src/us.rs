@@ -4,7 +4,7 @@ use live_model::Channel;
 use live_xmltv::GuideChannel;
 use regex::Regex;
 
-use crate::{Feed, GuideIndex, GuideRef, guide_country, name_key};
+use crate::{Feed, GuideIndex, GuideRef, country::prefix_country, guide_country, name_key};
 
 static LABEL: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)^(?:\|\s*usa?\s*\||usa?\s*[:|]|usa\s+)\s*(?<station>[^|:]+)$")
@@ -12,13 +12,31 @@ static LABEL: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 static GROUP: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)^(?:(?:\|\s*)?usa?\s*\||am\s*\|\s*usa\s+)").unwrap_or_else(|e| panic!("{e}"))
+    Regex::new(r"(?i)^(?:(?:\|\s*)?usa?\s*\|\s*|am\s*\|\s*usa\s+)([a-z][a-z &-]*)$")
+        .unwrap_or_else(|e| panic!("{e}"))
 });
+
+fn linear_group(group: &str) -> bool {
+    let Some(category) = GROUP.captures(group.trim()).and_then(|c| c.get(1)) else {
+        return false;
+    };
+    category
+        .as_str()
+        .to_ascii_lowercase()
+        .split(|c: char| !c.is_ascii_alphabetic())
+        .all(|word| {
+            !matches!(
+                word,
+                "ppv" | "event" | "events" | "fast" | "loop" | "loops" | "choice" | "vod"
+            ) && prefix_country(word).is_none()
+        })
+}
 
 static STATION: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
         r"(?ix)^
         (?<base>[a-z0-9]+(?:\s+[a-z0-9]+)*?)
+        (?:\s+(?:[uf]?hd|sd|4k))?
         (?:\s+(?:east|west|pacific|\((?:east|west|pacific|[ew])\)))?
         (?:\s+(?:[uf]?hd|sd|4k))?$",
     )
@@ -83,7 +101,7 @@ pub(crate) fn scheduled_station<'a>(
 ) -> Option<&'a GuideRef> {
     let group = channel.group.as_deref()?;
     let id = channel.tvg_id.as_deref()?;
-    if !GROUP.is_match(group.trim()) || guide_country(id).as_deref() != Some("us") {
+    if !linear_group(group) || guide_country(id).as_deref() != Some("us") {
         return None;
     }
     let name = LABEL
