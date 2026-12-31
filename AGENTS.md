@@ -30,6 +30,11 @@ FAST name, then name anywhere. A confirmed scheduled US Pacific edition takes
 precedence over a shifted base and uses the guide's own times. Bare `USA`,
 colon and pipe-wrapped US labels need a matching US linear group, same-station
 US id and one scheduled non-FAST US guide with the exact station and edition.
+A US colon prefix may include one star. A Pacific listing may add a leading
+`The` to a multiword name when the channel has the station's base id and
+the same feed has a unique scheduled main listing without the article.
+An exact edition name wins first. A separate main listing with the article
+rules out this fallback.
 An explicit West label excludes an unshifted Eastern guide even on a shared id.
 
 FAST name: a `US |` or `USA |` channel whose name equals
