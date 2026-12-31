@@ -1,4 +1,4 @@
-use live_match::{GuideIndex, Overrides, Resolution, candidates, resolve};
+use live_match::{GuideIndex, Matcher, Overrides, Resolution, call_sign, candidates, resolve};
 use live_model::Channel;
 use live_xmltv::GuideChannel;
 
@@ -29,6 +29,34 @@ fn scheduled(guides: &[(&str, &str)]) -> GuideIndex {
 
 const PACIFIC: (&str, &str) = ("Example.Movies.(Pacific).us2", "Example Movies (Pacific)");
 const EAST: (&str, &str) = ("examplemovies.us", "Example Movies (E)");
+
+#[test]
+fn a_west_marker_is_not_a_call_sign_or_a_city_edition() {
+    let foreign = ("trail.ca", "Cedar Trail (West)");
+    let unrelated = ("river.us", "River Drama (West)");
+    for guides in [[foreign, unrelated], [unrelated, foreign]] {
+        let index = scheduled(&guides);
+        assert!(index.by_call_sign("WEST").is_empty());
+        for name in ["USA Cedar Trail (West) HD", "US | FOX - WEST"] {
+            assert_eq!(call_sign(name), None);
+            let mut ch = channel(name, "cedartrailwest.us");
+            ch.group = Some("CA | Family".to_owned());
+            assert_withheld(&ch, &index);
+        }
+    }
+    let locals = scheduled(&[("WXYZ.us_locals1", "Example Affiliate (WXYZ)")]);
+    for label in [
+        "West Palm Beach (WXYZ)",
+        "West Des Moines (WXYZ)",
+        "West Michigan (WXYZ)",
+    ] {
+        let ch = Channel::named("1", label);
+        assert!(
+            matches!(resolve(&ch, &locals, &Overrides::default()), Resolution::Applied(m) if m.matcher == Matcher::CallSign),
+            "{label}"
+        );
+    }
+}
 
 fn assert_withheld(ch: &Channel, index: &GuideIndex) {
     let result = resolve(ch, index, &Overrides::default());

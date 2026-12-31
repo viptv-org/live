@@ -34,7 +34,7 @@ impl Station {
     pub(crate) fn from_guide(guide: &GuideChannel) -> Self {
         let mut edition = Some(Feed::Main);
         for name in &guide.names {
-            let feed = name_key(name).feed;
+            let feed = crate::name::terminal_feed(name).0;
             if feed != Feed::Main {
                 edition = edition
                     .filter(|f| *f == Feed::Main || *f == feed)

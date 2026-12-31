@@ -27,18 +27,26 @@ static BRACKETS: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"\([^)]*\)|\[[^\]]*\]|\{[^}]*\}").unwrap_or_else(|e| panic!("{e}"))
 });
 
-static SHORT_FEED: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)\(\s*([ew])\s*\)\s*(?:(?:u|f)?hd|sd|4k)?\s*$")
-        .unwrap_or_else(|e| panic!("{e}"))
+static TERMINAL_FEED: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"(?ix)
+        (?:\(\s*(east|west|pacific|[ew])\s*\)|\b(east|west|pacific)\b)
+        \s*(?:(?:u|f)?hd|sd|4k)?\s*$",
+    )
+    .unwrap_or_else(|e| panic!("{e}"))
 });
 
-pub(crate) fn short_feed(name: &str) -> Option<Feed> {
-    let marker = SHORT_FEED.captures(name)?.get(1)?.as_str();
-    Some(if marker.eq_ignore_ascii_case("w") {
-        Feed::West
-    } else {
+pub(crate) fn terminal_feed(name: &str) -> (Feed, bool) {
+    let Some(captures) = TERMINAL_FEED.captures(name) else {
+        return (Feed::Main, false);
+    };
+    let (_, [marker]) = captures.extract();
+    let feed = if marker.eq_ignore_ascii_case("east") || marker.eq_ignore_ascii_case("e") {
         Feed::East
-    })
+    } else {
+        Feed::West
+    };
+    (feed, marker.len() == 1)
 }
 
 pub fn name_key(name: &str) -> NameKey {
@@ -77,7 +85,7 @@ fn feed(folded: &str) -> Feed {
     } else if words.contains(&"east") {
         Feed::East
     } else {
-        short_feed(folded).unwrap_or(Feed::Main)
+        terminal_feed(folded).0
     }
 }
 

@@ -103,18 +103,19 @@ pub fn best(channel: &Channel, index: &GuideIndex) -> Option<Match> {
 pub fn candidates(channel: &Channel, index: &GuideIndex) -> Vec<Match> {
     let key = name_key(&channel.name);
     let native = us::scheduled_station(channel, index);
-    let west_label = key.feed == Feed::West;
-    let short_west = name::short_feed(&channel.name) == Some(Feed::West);
+    let (edition, short) = name::terminal_feed(&channel.name);
+    let west_label = edition == Feed::West;
+    let short_west = west_label && short;
     let mut out: Vec<Match> = Vec::new();
     let mut add = |guide: &GuideRef, matcher: Matcher, shift_hours| {
         if let Some(station) = index.us_station(guide) {
-            let Some(edition) = station.edition else {
+            let Some(guide_edition) = station.edition else {
                 return;
             };
-            if west_label && shift_hours == 0 && edition != Feed::West {
+            if west_label && shift_hours == 0 && guide_edition != Feed::West {
                 return;
             }
-            if edition == Feed::West && (key.feed == Feed::East || shift_hours != 0) {
+            if guide_edition == Feed::West && (edition == Feed::East || shift_hours != 0) {
                 return;
             }
             if short_west && matcher != Matcher::TvgId && native != Some(guide) {
