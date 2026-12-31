@@ -3,6 +3,7 @@ mod country;
 mod index;
 mod name;
 mod overrides;
+mod us;
 
 use live_model::Channel;
 use serde::Serialize;
@@ -117,6 +118,9 @@ pub fn candidates(channel: &Channel, index: &GuideIndex) -> Vec<Match> {
             .chain(index.by_loose_id(tvg_id))
         {
             add(g, Matcher::TvgId, 0);
+        }
+        if let Some(g) = us::scheduled_station(channel, index) {
+            add(g, Matcher::CountryName, 0);
         }
         if let Some(base) = west_base(tvg_id) {
             for g in index
