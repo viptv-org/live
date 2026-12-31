@@ -9,7 +9,7 @@ use crate::{
 };
 
 static LABEL: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)^(?:\|\s*usa?\s*\||usa?\s*[:|]|usa\s+)\s*(?<station>[^|:]+)$")
+    Regex::new(r"(?i)^(?:\|\s*usa?\s*\||usa?\s*(?::\*?|\|)|usa\s+)\s*(?<station>[^|:]+)$")
         .unwrap_or_else(|e| panic!("{e}"))
 });
 

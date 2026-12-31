@@ -331,6 +331,8 @@ fn corroborated_us_labels_select_the_scheduled_pacific_edition() {
     for name in [
         "USA Example Movies West",
         "US: Example Movies West",
+        "US:* Example Movies West HD",
+        "USA:* Example Movies West",
         "USA: Example Movies Pacific HD",
         "|US| Example Movies (West)",
         "| USA | Example Movies West",
