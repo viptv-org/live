@@ -26,7 +26,13 @@ repository; errors redact the host and credentials.
 
 Candidates in order: tvg-id (exact, then letters and digits plus country),
 West feed of a tvg-id (+3 h), call sign, name within the name-prefix country,
-FAST name, then name anywhere. FAST name: a `US |` or `USA |` channel whose name equals
+FAST name, then name anywhere. A confirmed scheduled US Pacific edition takes
+precedence over a shifted base and uses the guide's own times. Bare `USA`,
+colon and pipe-wrapped US labels need a matching US linear group, same-station
+US id and one scheduled non-FAST US guide with the exact station and edition.
+An explicit West label excludes an unshifted Eastern guide even on a shared id.
+
+FAST name: a `US |` or `USA |` channel whose name equals
 a channel in the FAST feeds (`--fast-guide`, `add_fast`), at most one per
 feed; the first feed wins. Unprefixed and `24/7 |` channels are the
 provider's own loops and `US-Music Choice |` its own music channels: a FAST
