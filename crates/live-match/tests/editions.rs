@@ -30,6 +30,117 @@ fn scheduled(guides: &[(&str, &str)]) -> GuideIndex {
 const PACIFIC: (&str, &str) = ("Example.Movies.(Pacific).us2", "Example Movies (Pacific)");
 const EAST: (&str, &str) = ("examplemovies.us", "Example Movies (E)");
 
+const MAIN: (&str, &str) = ("Example.Channel.HD.us2", "Example Channel HD");
+const ARTICLE: (&str, &str) = (
+    "The.Example.Channel.HD.(Pacific).us2",
+    "The Example Channel HD (Pacific)",
+);
+
+#[test]
+fn paired_main_and_article_pacific_listings_use_the_original_pacific_times() {
+    for pair in [[MAIN, ARTICLE], [ARTICLE, MAIN]] {
+        let index = scheduled(&pair);
+        for name in [
+            "US:* Example Channel West HD",
+            "US: Example Channel West HD",
+        ] {
+            let ch = channel(name, "examplechannel.us");
+            assert!(
+                matches!(resolve(&ch, &index, &Overrides::default()), Resolution::Applied(m)
+                    if m.guide.id == ARTICLE.0 && m.shift_hours == 0),
+                "{name}"
+            );
+        }
+    }
+}
+
+#[test]
+fn leading_articles_need_a_unique_pair_in_the_same_linear_feed() {
+    let ch = channel("US:* Example Channel West", "examplechannel.us");
+    for pair in [[MAIN, ARTICLE], [ARTICLE, MAIN]] {
+        let mut index = GuideIndex::default();
+        for (id, name) in pair {
+            index.add("linear", &guide(id, name));
+        }
+        index.mark_scheduled(pair[0].0);
+        assert_withheld(&ch, &index);
+        let mut split = scheduled(&[pair[0]]);
+        split.add("other", &guide(pair[1].0, pair[1].1));
+        split.mark_scheduled(pair[1].0);
+        assert_withheld(&ch, &split);
+        let mut fast = scheduled(&[pair[0]]);
+        fast.add_fast("linear", &guide(pair[1].0, pair[1].1));
+        fast.mark_scheduled(pair[1].0);
+        assert_withheld(&ch, &fast);
+        for extra in [
+            ("duplicate.us", pair[0].1),
+            ("brand.us", "The Example Channel"),
+        ] {
+            assert_withheld(&ch, &scheduled(&[pair[0], pair[1], extra]));
+        }
+    }
+    let exact = ("native.us", "Example Channel (Pacific)");
+    let index = scheduled(&[MAIN, ARTICLE, exact]);
+    assert!(
+        matches!(resolve(&ch, &index, &Overrides::default()), Resolution::Applied(m) if m.guide.id == exact.0)
+    );
+    assert_withheld(
+        &ch,
+        &scheduled(&[MAIN, ARTICLE, exact, ("same.us", exact.1)]),
+    );
+}
+
+#[test]
+fn decorated_labels_and_paired_guides_need_a_plain_us_market_suffix() {
+    let direct = ("native.us2", "Example Channel (Pacific)");
+    for (name, pair) in [
+        ("US:* Example Channel West", [MAIN, direct]),
+        ("USA Example Channel West", [MAIN, direct]),
+        ("US: Example Channel West", [MAIN, ARTICLE]),
+    ] {
+        let index = scheduled(&pair);
+        for suffix in ["us-west", "us+1", "us[W]", "us_2", "ca", "us@East"] {
+            assert_withheld(&channel(name, &format!("examplechannel.{suffix}")), &index);
+        }
+        for suffix in ["us", "US2", "us@HD"] {
+            let ch = channel(name, &format!("examplechannel.{suffix}"));
+            assert!(
+                matches!(resolve(&ch, &index, &Overrides::default()), Resolution::Applied(m)
+                    if m.guide.id == pair[1].0 && m.shift_hours == 0)
+            );
+        }
+    }
+}
+
+#[test]
+fn article_matching_never_removes_station_or_market_qualifiers() {
+    let index = scheduled(&[MAIN, ARTICLE]);
+    for label in [
+        "US:** Example Channel West",
+        "US: * Example Channel West",
+        "US:* Example* Channel West",
+        "US:* Example Channel+ West",
+        "US:* Example Channel West +1",
+        "US:* Example Channel (Spanish) West",
+        "CA:* Example Channel West",
+        "US:* Event 1 | Example Channel West",
+    ] {
+        assert_withheld(&channel(label, "examplechannel.us"), &index);
+    }
+    let mut ch = channel("US:* Example Channel West", "examplechannel.us");
+    for other in [
+        ("foreign.ca", ARTICLE.1),
+        ("late.us", "The Example Channel (+1) (Pacific)"),
+        ("east.us", "The Example Channel (East)"),
+    ] {
+        assert_withheld(&ch, &scheduled(&[MAIN, other]));
+    }
+    for group in [None, Some("UK | Movies"), Some("US | Events")] {
+        ch.group = group.map(str::to_owned);
+        assert_withheld(&ch, &index);
+    }
+}
+
 #[test]
 fn country_codes_inside_a_local_group_do_not_override_the_call_sign() {
     let index = scheduled(&[("WXYZ-DT.us_locals1", "Example Affiliate (WXYZ)")]);

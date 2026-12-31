@@ -18,6 +18,9 @@ static GROUP: LazyLock<Regex> = LazyLock::new(|| {
         .unwrap_or_else(|e| panic!("{e}"))
 });
 
+static US_MARKET: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)\.us[0-9]*$").unwrap_or_else(|e| panic!("{e}")));
+
 static DELAY: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)\+\s*\d|\b(?:time ?shift|delay(?:ed)?)\b").unwrap_or_else(|e| panic!("{e}"))
 });
@@ -195,7 +198,6 @@ fn scheduled_station<'a>(channel: &Channel, index: &'a GuideIndex) -> Option<&'a
         .group
         .as_deref()
         .map_or(established_west, |group| GROUP.is_match(group.trim()))
-        || guide_country(id).as_deref() != Some("us")
     {
         return None;
     }
@@ -217,6 +219,9 @@ fn scheduled_station<'a>(channel: &Channel, index: &'a GuideIndex) -> Option<&'a
         Some(_) => return None,
         None => id,
     };
+    if !US_MARKET.is_match(id) {
+        return None;
+    }
     let (stem, _) = id.rsplit_once('.')?;
     let stem = stem.to_ascii_lowercase();
     let base = station.replace(' ', "");
@@ -229,14 +234,50 @@ fn scheduled_station<'a>(channel: &Channel, index: &'a GuideIndex) -> Option<&'a
     ) {
         return None;
     }
-    let mut found = index
-        .by_name(&key.key)
+    let mut exact = scheduled_names(index, &key.key, &station);
+    if let Some(only) = exact.next() {
+        return exact.next().is_none().then_some(only);
+    }
+    if label.feed != Feed::West
+        || stem != base
+        || channel.group.is_none()
+        || station.split_whitespace().count() < 2
+        || station.starts_with("the ")
+    {
+        return None;
+    }
+    let main = unique(scheduled_names(index, &key.base, &station))?;
+    let article = format!("the {station}");
+    if scheduled_names(index, &format!("the{}", key.base), &article)
+        .next()
+        .is_some()
+    {
+        return None;
+    }
+    let pacific = unique(scheduled_names(index, &format!("the{}", key.key), &article))?;
+    (main.feed == pacific.feed
+        && main.id != pacific.id
+        && index.us_station(main)?.edition == Some(Feed::Main)
+        && index.us_station(pacific)?.edition == Some(Feed::West))
+    .then_some(pacific)
+}
+
+fn scheduled_names<'a>(
+    index: &'a GuideIndex,
+    key: &str,
+    station: &str,
+) -> impl Iterator<Item = &'a GuideRef> {
+    index
+        .by_name(key)
         .filter(|g| !g.fast && index.is_scheduled(&g.id))
-        .filter(|g| {
+        .filter(move |g| {
             index
                 .us_station(g)
-                .is_some_and(|s| s.name.as_ref() == Some(&station))
-        });
+                .is_some_and(|s| s.name.as_deref() == Some(station))
+        })
+}
+
+fn unique<'a>(mut found: impl Iterator<Item = &'a GuideRef>) -> Option<&'a GuideRef> {
     let only = found.next()?;
     found.next().is_none().then_some(only)
 }
