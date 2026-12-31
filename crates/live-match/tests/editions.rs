@@ -31,6 +31,16 @@ const PACIFIC: (&str, &str) = ("Example.Movies.(Pacific).us2", "Example Movies (
 const EAST: (&str, &str) = ("examplemovies.us", "Example Movies (E)");
 
 #[test]
+fn country_codes_inside_a_local_group_do_not_override_the_call_sign() {
+    let index = scheduled(&[("WXYZ-DT.us_locals1", "Example Affiliate (WXYZ)")]);
+    let mut ch = channel("USA MyTV (WXYZ)", "wxyz.us");
+    ch.group = Some("USA | LOCAL - CW & MY".to_owned());
+    assert!(
+        matches!(resolve(&ch, &index, &Overrides::default()), Resolution::Applied(m) if m.matcher == Matcher::CallSign)
+    );
+}
+
+#[test]
 fn only_one_compatible_scheduled_linear_identity_can_win() {
     let other = ("second.us2", "Example Movies (W)");
     for label in ["USA Example Movies West", "US | Example Movies West"] {

@@ -28,13 +28,19 @@ fn group_conflict(group: &str) -> bool {
         .and_then(|c| c.get(1))
         .map_or(group, |m| m.as_str());
     let lower = category.to_ascii_lowercase();
-    lower.contains("24/7")
+    let prefix = lower
+        .trim_start_matches(['|', ' '])
+        .split(|c: char| !c.is_ascii_alphabetic())
+        .next()
+        .unwrap_or_default();
+    prefix_country(prefix).is_some_and(|c| c != "us")
+        || lower.contains("24/7")
         || lower.contains("24x7")
         || lower.split(|c: char| !c.is_ascii_alphabetic()).any(|word| {
             matches!(
                 word,
                 "ppv" | "event" | "events" | "fast" | "loop" | "loops" | "choice" | "vod"
-            ) || prefix_country(word).is_some_and(|c| c != "us")
+            )
         })
 }
 
