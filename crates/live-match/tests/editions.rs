@@ -55,6 +55,25 @@ fn paired_main_and_article_pacific_listings_use_the_original_pacific_times() {
 }
 
 #[test]
+fn a_schedule_gap_does_not_turn_a_distinct_station_into_an_alias() {
+    let ch = channel("US:* Example Channel West", "examplechannel.us");
+    let brand = ("brand.us", "The Example Channel");
+    for guides in [[MAIN, ARTICLE, brand], [brand, ARTICLE, MAIN]] {
+        let mut index = GuideIndex::default();
+        for (id, name) in guides {
+            index.add("linear", &guide(id, name));
+        }
+        index.mark_scheduled(MAIN.0);
+        index.mark_scheduled(ARTICLE.0);
+        assert_withheld(&ch, &index);
+        index.add("linear", &guide("native.us", "Example Channel West"));
+        index.mark_scheduled("native.us");
+        assert!(matches!(resolve(&ch, &index, &Overrides::default()), Resolution::Applied(m)
+            if m.guide.id == "native.us" && m.shift_hours == 0));
+    }
+}
+
+#[test]
 fn leading_articles_need_a_unique_pair_in_the_same_linear_feed() {
     let ch = channel("US:* Example Channel West", "examplechannel.us");
     for pair in [[MAIN, ARTICLE], [ARTICLE, MAIN]] {

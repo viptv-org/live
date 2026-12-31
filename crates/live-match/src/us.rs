@@ -247,7 +247,7 @@ fn scheduled_station<'a>(channel: &Channel, index: &'a GuideIndex) -> Option<&'a
     }
     let main = unique(scheduled_names(index, &key.base, &station))?;
     let article = format!("the {station}");
-    if scheduled_names(index, &format!("the{}", key.base), &article)
+    if station_names(index, &format!("the{}", key.base), &article)
         .next()
         .is_some()
     {
@@ -266,9 +266,17 @@ fn scheduled_names<'a>(
     key: &str,
     station: &str,
 ) -> impl Iterator<Item = &'a GuideRef> {
+    station_names(index, key, station).filter(|g| index.is_scheduled(&g.id))
+}
+
+fn station_names<'a>(
+    index: &'a GuideIndex,
+    key: &str,
+    station: &str,
+) -> impl Iterator<Item = &'a GuideRef> {
     index
         .by_name(key)
-        .filter(|g| !g.fast && US_STATION_ID.is_match(&g.id) && index.is_scheduled(&g.id))
+        .filter(|g| !g.fast && US_STATION_ID.is_match(&g.id))
         .filter(move |g| {
             index
                 .us_station(g)
