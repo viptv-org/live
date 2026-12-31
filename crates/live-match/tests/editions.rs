@@ -113,6 +113,54 @@ fn decorated_labels_and_paired_guides_need_a_plain_us_market_suffix() {
 }
 
 #[test]
+fn both_guide_editions_need_a_plain_us_market_or_quality_tag() {
+    for name in ["US:* Example Channel West", "USA Example Channel West"] {
+        let ch = channel(name, "examplechannel.us");
+        for suffix in ["us+1", "us@+1", "us_E", "us-west", "us@HD@East"] {
+            let id = format!("sample.{suffix}");
+            assert_withheld(&ch, &scheduled(&[(&id, "Example Channel (Pacific)")]));
+            assert_withheld(&ch, &scheduled(&[MAIN, (&id, ARTICLE.1)]));
+            assert_withheld(&ch, &scheduled(&[(&id, MAIN.1), ARTICLE]));
+        }
+        let index = scheduled(&[("main.US@HD", MAIN.1), ("native.us2@FHD", ARTICLE.1)]);
+        assert!(
+            matches!(resolve(&ch, &index, &Overrides::default()), Resolution::Applied(m)
+            if m.guide.id == "native.us2@FHD" && m.shift_hours == 0)
+        );
+    }
+}
+
+#[test]
+fn a_delayed_or_opposite_group_cannot_confirm_a_station_edition() {
+    for pair in [
+        [MAIN, ARTICLE],
+        [MAIN, ("native.us", "Example Channel West")],
+    ] {
+        let index = scheduled(&pair);
+        let mut ch = channel("US:* Example Channel West", "examplechannel.us");
+        for group in [
+            "USA | Family +1",
+            "USA | Movies (Delayed)",
+            "US | Family East",
+            "US | Movies (E)",
+        ] {
+            ch.group = Some(group.to_owned());
+            assert_withheld(&ch, &index);
+        }
+        for group in ["US | Family Pacific", "US | East Coast Movies"] {
+            ch.group = Some(group.to_owned());
+            assert!(
+                matches!(resolve(&ch, &index, &Overrides::default()), Resolution::Applied(m)
+                if m.guide.id == pair[1].0 && m.shift_hours == 0)
+            );
+        }
+        let mut east = channel("US: Example Channel East", "examplechannel.us");
+        east.group = Some("US | Family West".to_owned());
+        assert_withheld(&east, &index);
+    }
+}
+
+#[test]
 fn article_matching_never_removes_station_or_market_qualifiers() {
     let index = scheduled(&[MAIN, ARTICLE]);
     for label in [

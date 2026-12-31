@@ -18,14 +18,23 @@ static GROUP: LazyLock<Regex> = LazyLock::new(|| {
         .unwrap_or_else(|e| panic!("{e}"))
 });
 
-static US_MARKET: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?i)\.us[0-9]*$").unwrap_or_else(|e| panic!("{e}")));
+static US_STATION_ID: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)^(?<stem>[^@]+)\.us[0-9]*(?:@(?:[uf]?hd|sd|4k))?$")
+        .unwrap_or_else(|e| panic!("{e}"))
+});
 
 static DELAY: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)\+\s*\d|\b(?:time ?shift|delay(?:ed)?)\b").unwrap_or_else(|e| panic!("{e}"))
 });
 
-fn group_conflict(group: &str) -> bool {
+fn opposite_editions(first: Feed, second: Feed) -> bool {
+    matches!(
+        (first, second),
+        (Feed::West, Feed::East) | (Feed::East, Feed::West)
+    )
+}
+
+fn group_conflict(group: &str, edition: Feed) -> bool {
     let category = GROUP
         .captures(group.trim())
         .and_then(|c| c.get(1))
@@ -37,6 +46,8 @@ fn group_conflict(group: &str) -> bool {
         .next()
         .unwrap_or_default();
     prefix_country(prefix).is_some_and(|c| c != "us")
+        || DELAY.is_match(category)
+        || opposite_editions(edition, name::feed_label(category).feed)
         || lower.contains("24/7")
         || lower.contains("24x7")
         || lower.split(|c: char| !c.is_ascii_alphabetic()).any(|word| {
@@ -62,12 +73,12 @@ impl<'a> Evidence<'a> {
         let id = channel.tvg_id.as_deref().unwrap_or_default();
         let conflict = us
             && (guide_country(id).is_some_and(|country| country != "us")
-                || channel.group.as_deref().is_some_and(group_conflict)
+                || channel
+                    .group
+                    .as_deref()
+                    .is_some_and(|group| group_conflict(group, label.feed))
                 || DELAY.is_match(&channel.name)
-                || matches!(
-                    (label.feed, id_edition(id)),
-                    (Feed::West, Feed::East) | (Feed::East, Feed::West)
-                ));
+                || opposite_editions(label.feed, id_edition(id)));
         let variant = us && name::has_variant(&channel.name);
         let native = if conflict || variant {
             None
@@ -207,23 +218,11 @@ fn scheduled_station<'a>(channel: &Channel, index: &'a GuideIndex) -> Option<&'a
         .as_str();
     let station = station_name(name)?;
     let key = name_key(name);
-    let id = match id.split_once('@') {
-        Some((id, tag))
-            if matches!(
-                tag.to_ascii_lowercase().as_str(),
-                "hd" | "fhd" | "uhd" | "sd" | "4k"
-            ) =>
-        {
-            id
-        }
-        Some(_) => return None,
-        None => id,
-    };
-    if !US_MARKET.is_match(id) {
-        return None;
-    }
-    let (stem, _) = id.rsplit_once('.')?;
-    let stem = stem.to_ascii_lowercase();
+    let stem = US_STATION_ID
+        .captures(id)?
+        .name("stem")?
+        .as_str()
+        .to_ascii_lowercase();
     let base = station.replace(' ', "");
     let suffix = stem
         .strip_prefix(&base)?
@@ -269,7 +268,7 @@ fn scheduled_names<'a>(
 ) -> impl Iterator<Item = &'a GuideRef> {
     index
         .by_name(key)
-        .filter(|g| !g.fast && index.is_scheduled(&g.id))
+        .filter(|g| !g.fast && US_STATION_ID.is_match(&g.id) && index.is_scheduled(&g.id))
         .filter(move |g| {
             index
                 .us_station(g)
