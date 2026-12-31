@@ -27,6 +27,14 @@ static BRACKETS: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"\([^)]*\)|\[[^\]]*\]|\{[^}]*\}").unwrap_or_else(|e| panic!("{e}"))
 });
 
+pub(crate) fn has_variant(name: &str) -> bool {
+    BRACKETS.find_iter(name).any(|m| {
+        let tag = name[m.start() + 1..m.end() - 1].trim().to_ascii_lowercase();
+        !NOISE.contains(&tag.as_str())
+            && !matches!(tag.as_str(), "east" | "west" | "pacific" | "w" | "e")
+    })
+}
+
 static TERMINAL_FEED: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
         r"(?ix)

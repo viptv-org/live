@@ -4,7 +4,9 @@ use live_model::Channel;
 use live_xmltv::GuideChannel;
 use regex::Regex;
 
-use crate::{Feed, GuideIndex, GuideRef, country::prefix_country, guide_country, name_key};
+use crate::{
+    Feed, GuideIndex, GuideRef, Matcher, country::prefix_country, guide_country, name, name_key,
+};
 
 static LABEL: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)^(?:\|\s*usa?\s*\||usa?\s*[:|]|usa\s+)\s*(?<station>[^|:]+)$")
@@ -12,24 +14,115 @@ static LABEL: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 static GROUP: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)^(?:(?:\|\s*)?usa?\s*\|\s*|am\s*\|\s*usa\s+)([a-z][a-z &-]*)$")
+    Regex::new(r"(?i)^(?:(?:\|\s*)?usa?\s*\|\s*|am\s*\|\s*usa\s+)(.+)$")
         .unwrap_or_else(|e| panic!("{e}"))
 });
 
-fn linear_group(group: &str) -> bool {
-    let Some(category) = GROUP.captures(group.trim()).and_then(|c| c.get(1)) else {
-        return false;
-    };
-    category
-        .as_str()
-        .to_ascii_lowercase()
-        .split(|c: char| !c.is_ascii_alphabetic())
-        .all(|word| {
-            !matches!(
+static DELAY: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)\+\s*\d|\b(?:time ?shift|delay(?:ed)?)\b").unwrap_or_else(|e| panic!("{e}"))
+});
+
+fn group_conflict(group: &str) -> bool {
+    let category = GROUP
+        .captures(group.trim())
+        .and_then(|c| c.get(1))
+        .map_or(group, |m| m.as_str());
+    let lower = category.to_ascii_lowercase();
+    lower.contains("24/7")
+        || lower.contains("24x7")
+        || lower.split(|c: char| !c.is_ascii_alphabetic()).any(|word| {
+            matches!(
                 word,
                 "ppv" | "event" | "events" | "fast" | "loop" | "loops" | "choice" | "vod"
-            ) && prefix_country(word).is_none()
+            ) || prefix_country(word).is_some_and(|c| c != "us")
         })
+}
+
+pub(crate) struct Evidence<'a> {
+    pub(crate) native: Option<&'a GuideRef>,
+    edition: Feed,
+    short: bool,
+    conflict: bool,
+    variant: bool,
+}
+
+impl<'a> Evidence<'a> {
+    pub(crate) fn new(channel: &Channel, index: &'a GuideIndex) -> Self {
+        let (edition, short) = name::terminal_feed(&channel.name);
+        let us = LABEL.is_match(channel.name.trim());
+        let id = channel.tvg_id.as_deref().unwrap_or_default();
+        let conflict = us
+            && (guide_country(id).is_some_and(|country| country != "us")
+                || channel.group.as_deref().is_some_and(group_conflict)
+                || DELAY.is_match(&channel.name)
+                || matches!(
+                    (edition, id_edition(id)),
+                    (Feed::West, Feed::East) | (Feed::East, Feed::West)
+                ));
+        let variant = us && name::has_variant(&channel.name);
+        let native = if conflict || variant {
+            None
+        } else {
+            scheduled_station(channel, index)
+        };
+        Self {
+            native,
+            edition,
+            short,
+            conflict,
+            variant,
+        }
+    }
+
+    pub(crate) fn allows_name_shift(&self) -> bool {
+        self.edition == Feed::West && !self.short
+    }
+
+    pub(crate) fn allows(
+        &self,
+        index: &GuideIndex,
+        guide: &GuideRef,
+        matcher: Matcher,
+        shift: i8,
+    ) -> bool {
+        if self.conflict && matcher != Matcher::AnyName {
+            return false;
+        }
+        let by_name = matches!(
+            matcher,
+            Matcher::CountryName | Matcher::FastName | Matcher::FeedVariant
+        );
+        if by_name
+            && (self.variant
+                || (self.short && self.edition == Feed::West && self.native != Some(guide)))
+        {
+            return false;
+        }
+        let Some(station) = index.us_station(guide) else {
+            return true;
+        };
+        let Some(edition) = station.edition else {
+            return false;
+        };
+        if self.edition == Feed::West && shift == 0 && edition != Feed::West {
+            return false;
+        }
+        edition != Feed::West || (self.edition != Feed::East && shift == 0)
+    }
+}
+
+fn id_edition(id: &str) -> Feed {
+    let Some((stem, _)) = id.rsplit_once('.') else {
+        return Feed::Main;
+    };
+    let stem = stem.trim_end_matches(')').to_ascii_lowercase();
+    if stem.ends_with("west") || stem.ends_with("pacific") {
+        Feed::West
+    } else if stem.ends_with("east") {
+        Feed::East
+    } else {
+        Feed::Main
+    }
 }
 
 static STATION: LazyLock<Regex> = LazyLock::new(|| {
@@ -95,17 +188,14 @@ fn station_name(label: &str) -> Option<String> {
     Some(base)
 }
 
-pub(crate) fn scheduled_station<'a>(
-    channel: &Channel,
-    index: &'a GuideIndex,
-) -> Option<&'a GuideRef> {
+fn scheduled_station<'a>(channel: &Channel, index: &'a GuideIndex) -> Option<&'a GuideRef> {
     let id = channel.tvg_id.as_deref()?;
     let established_west = crate::us_relay(&channel.name)
         && crate::name::terminal_feed(&channel.name) == (Feed::West, false);
     if !channel
         .group
         .as_deref()
-        .map_or(established_west, linear_group)
+        .map_or(established_west, |group| GROUP.is_match(group.trim()))
         || guide_country(id).as_deref() != Some("us")
     {
         return None;

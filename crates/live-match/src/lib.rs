@@ -102,25 +102,11 @@ pub fn best(channel: &Channel, index: &GuideIndex) -> Option<Match> {
 
 pub fn candidates(channel: &Channel, index: &GuideIndex) -> Vec<Match> {
     let key = name_key(&channel.name);
-    let native = us::scheduled_station(channel, index);
-    let (edition, short) = name::terminal_feed(&channel.name);
-    let west_label = edition == Feed::West;
-    let short_west = west_label && short;
+    let evidence = us::Evidence::new(channel, index);
     let mut out: Vec<Match> = Vec::new();
     let mut add = |guide: &GuideRef, matcher: Matcher, shift_hours| {
-        if let Some(station) = index.us_station(guide) {
-            let Some(guide_edition) = station.edition else {
-                return;
-            };
-            if west_label && shift_hours == 0 && guide_edition != Feed::West {
-                return;
-            }
-            if guide_edition == Feed::West && (edition == Feed::East || shift_hours != 0) {
-                return;
-            }
-            if short_west && matcher != Matcher::TvgId && native != Some(guide) {
-                return;
-            }
+        if !evidence.allows(index, guide, matcher, shift_hours) {
+            return;
         }
         if !out.iter().any(|m| m.guide.id == guide.id) {
             out.push(Match {
@@ -138,7 +124,7 @@ pub fn candidates(channel: &Channel, index: &GuideIndex) -> Vec<Match> {
         {
             add(g, Matcher::TvgId, 0);
         }
-        if let Some(g) = native {
+        if let Some(g) = evidence.native {
             add(g, Matcher::CountryName, 0);
         }
         if let Some(base) = west_base(tvg_id) {
@@ -161,7 +147,7 @@ pub fn candidates(channel: &Channel, index: &GuideIndex) -> Vec<Match> {
     }
     let mut keys = vec![(key.key.clone(), 0)];
     let country = channel_country(&channel.name);
-    if west_label && !short_west && (channel.tvg_id.is_none() || country != Some("us")) {
+    if evidence.allows_name_shift() && (channel.tvg_id.is_none() || country != Some("us")) {
         keys.push((key.base.clone(), WEST_SHIFT_HOURS));
     }
     for (k, shift) in &keys {

@@ -31,6 +31,57 @@ const PACIFIC: (&str, &str) = ("Example.Movies.(Pacific).us2", "Example Movies (
 const EAST: (&str, &str) = ("examplemovies.us", "Example Movies (E)");
 
 #[test]
+fn legacy_candidates_cannot_bypass_conflicting_market_or_edition_evidence() {
+    let index = scheduled(&[EAST, PACIFIC]);
+    for (name, id, group) in [
+        (
+            "US | Example Movies West",
+            "examplemovieswest.uk",
+            "US | Family",
+        ),
+        (
+            "US | Example Movies West",
+            "examplemovieswest.us",
+            "CA | Family",
+        ),
+        (
+            "US | Example Movies West",
+            "examplemovieswest.us",
+            "US | PPV Events",
+        ),
+        (
+            "US | Example Movies West",
+            "examplemovieswest.us",
+            "US | 24/7 Kids",
+        ),
+        (
+            "US | Example Movies East",
+            "examplemovieswest.us",
+            "US | Family",
+        ),
+        (
+            "US | Example Movies (W)",
+            "examplemovieseast.us",
+            "US | Family",
+        ),
+        ("US | Example Movies (Français)", "unused.us", "US | Family"),
+        (
+            "US | Example Movies (+1)",
+            "examplemovies.us",
+            "US | Family",
+        ),
+    ] {
+        let mut ch = channel(name, id);
+        ch.group = Some(group.to_owned());
+        assert_withheld(&ch, &index);
+    }
+    let mut fast = GuideIndex::default();
+    fast.add_fast("fast", &guide("service", PACIFIC.1));
+    fast.mark_scheduled("service");
+    assert_withheld(&channel("US | Example Movies (W)", EAST.0), &fast);
+}
+
+#[test]
 fn established_us_labels_prefer_a_native_west_guide_over_the_shifted_base() {
     let mut ch = channel("US | Example Movies West", "examplemovieswest.us");
     ch.group = None;
