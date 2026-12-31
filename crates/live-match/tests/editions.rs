@@ -31,6 +31,22 @@ const PACIFIC: (&str, &str) = ("Example.Movies.(Pacific).us2", "Example Movies (
 const EAST: (&str, &str) = ("examplemovies.us", "Example Movies (E)");
 
 #[test]
+fn established_us_labels_prefer_a_native_west_guide_over_the_shifted_base() {
+    let mut ch = channel("US | Example Movies West", "examplemovieswest.us");
+    ch.group = None;
+    let mut index = scheduled(&[EAST]);
+    index.add("linear", &guide(PACIFIC.0, PACIFIC.1));
+    let pick = |index: &GuideIndex| resolve(&ch, index, &Overrides::default());
+    assert!(
+        matches!(pick(&index), Resolution::Applied(m) if m.guide.id == EAST.0 && m.shift_hours == 3)
+    );
+    index.mark_scheduled(PACIFIC.0);
+    assert!(
+        matches!(pick(&index), Resolution::Applied(m) if m.guide.id == PACIFIC.0 && m.shift_hours == 0)
+    );
+}
+
+#[test]
 fn quality_tags_can_precede_or_follow_the_feed_qualifier() {
     for display in [
         "Example Movies HD (Pacific)",

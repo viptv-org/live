@@ -99,9 +99,15 @@ pub(crate) fn scheduled_station<'a>(
     channel: &Channel,
     index: &'a GuideIndex,
 ) -> Option<&'a GuideRef> {
-    let group = channel.group.as_deref()?;
     let id = channel.tvg_id.as_deref()?;
-    if !linear_group(group) || guide_country(id).as_deref() != Some("us") {
+    let established_west = crate::us_relay(&channel.name)
+        && crate::name::terminal_feed(&channel.name) == (Feed::West, false);
+    if !channel
+        .group
+        .as_deref()
+        .map_or(established_west, linear_group)
+        || guide_country(id).as_deref() != Some("us")
+    {
         return None;
     }
     let name = LABEL
