@@ -73,7 +73,7 @@ impl<'a> Evidence<'a> {
         let label = name::feed_label(&channel.name);
         let us = LABEL.is_match(channel.name.trim());
         let id = channel.tvg_id.as_deref().unwrap_or_default();
-        let conflict = us
+        let conflict = (us || crate::us_relay(&channel.name))
             && (guide_country(id).is_some_and(|country| country != "us")
                 || channel
                     .group

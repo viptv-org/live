@@ -193,6 +193,30 @@ fn a_delayed_or_opposite_group_cannot_confirm_a_station_edition() {
 }
 
 #[test]
+fn multi_segment_us_labels_cannot_bypass_group_conflicts_by_id() {
+    let index = scheduled(&[("examplechannel.us", "Example Channel West")]);
+    let mut ch = channel("US | Family | Example Channel West", "examplechannel.us");
+    ch.group = Some("US | East | Family".to_owned());
+    assert_withheld(&ch, &index);
+    ch.group = Some("US | West | Family".to_owned());
+    assert!(
+        matches!(resolve(&ch, &index, &Overrides::default()), Resolution::Applied(m)
+        if m.matcher == Matcher::TvgId && m.shift_hours == 0)
+    );
+}
+
+#[test]
+fn a_state_like_prefix_cannot_veto_an_exact_foreign_id() {
+    let index = scheduled(&[("example.uk", "Example")]);
+    let mut ch = channel("IN|UK | Example", "example.uk");
+    ch.group = Some("UK | Family".to_owned());
+    assert!(
+        matches!(resolve(&ch, &index, &Overrides::default()), Resolution::Applied(m)
+            if m.matcher == Matcher::TvgId && m.guide.id == "example.uk")
+    );
+}
+
+#[test]
 fn article_matching_never_removes_station_or_market_qualifiers() {
     let index = scheduled(&[MAIN, ARTICLE]);
     for label in [
