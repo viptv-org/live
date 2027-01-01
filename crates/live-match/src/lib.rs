@@ -8,7 +8,7 @@ mod us;
 use live_model::Channel;
 use serde::Serialize;
 
-pub use callsign::call_sign;
+pub use callsign::{StationMatch, call_sign, epg_id_conflicts_with_station, extract_station};
 pub use country::{channel_country, guide_country};
 pub use index::{GuideIndex, GuideRef};
 pub use name::{Feed, NameKey, name_key};
@@ -116,29 +116,39 @@ pub fn candidates(channel: &Channel, index: &GuideIndex) -> Vec<Match> {
             });
         }
     };
+    let station = extract_station(
+        &channel.name,
+        channel.group.as_deref(),
+        channel.tvg_id.as_deref(),
+    );
     if let Some(tvg_id) = channel.tvg_id.as_deref() {
-        for g in index
-            .by_id(tvg_id)
-            .into_iter()
-            .chain(index.by_loose_id(tvg_id))
-        {
-            add(g, Matcher::TvgId, 0);
-        }
-        if let Some(g) = evidence.native {
-            add(g, Matcher::CountryName, 0);
-        }
-        if let Some(base) = west_base(tvg_id) {
+        let skip_corrupt_tvg = station
+            .as_ref()
+            .is_some_and(|st| epg_id_conflicts_with_station(st, tvg_id));
+        if !skip_corrupt_tvg {
             for g in index
-                .by_id(&base)
+                .by_id(tvg_id)
                 .into_iter()
-                .chain(index.by_loose_id(&base))
+                .chain(index.by_loose_id(tvg_id))
             {
-                add(g, Matcher::FeedVariant, WEST_SHIFT_HOURS);
+                add(g, Matcher::TvgId, 0);
+            }
+            if let Some(g) = evidence.native {
+                add(g, Matcher::CountryName, 0);
+            }
+            if let Some(base) = west_base(tvg_id) {
+                for g in index
+                    .by_id(&base)
+                    .into_iter()
+                    .chain(index.by_loose_id(&base))
+                {
+                    add(g, Matcher::FeedVariant, WEST_SHIFT_HOURS);
+                }
             }
         }
     }
-    if let Some(call) = call_sign(&channel.name) {
-        for g in index.by_call_sign(&call) {
+    if let Some(st) = station.as_ref() {
+        for g in index.by_station(&st.call_sign, st.subchannel, st.network_hint.as_deref()) {
             add(g, Matcher::CallSign, 0);
         }
     }

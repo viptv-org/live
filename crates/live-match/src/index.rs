@@ -21,7 +21,7 @@ pub struct GuideIndex {
     loose_ids: HashMap<String, Vec<usize>>,
     names: HashMap<String, Vec<usize>>,
     us_stations: HashMap<usize, us::Station>,
-    call_signs: HashMap<String, Vec<(u8, usize)>>,
+    call_signs: HashMap<String, Vec<(u8, Option<String>, usize)>>,
     scheduled: HashSet<usize>,
 }
 
@@ -68,7 +68,7 @@ impl GuideIndex {
             self.call_signs
                 .entry(found.call)
                 .or_default()
-                .push((found.sub, at));
+                .push((found.sub, found.network, at));
         }
     }
 
@@ -121,10 +121,40 @@ impl GuideIndex {
     }
 
     pub fn by_call_sign(&self, call: &str) -> Vec<&GuideRef> {
-        let mut found: Vec<(u8, usize)> = self.call_signs.get(call).cloned().unwrap_or_default();
-        found.sort_by_key(|(sub, at)| (u8::from(*sub > 1), *sub, *at));
-        found.dedup_by_key(|(_, at)| *at);
-        found.into_iter().map(|(_, i)| &self.guides[i]).collect()
+        self.by_station(call, 0, None)
+    }
+
+    pub fn by_station(&self, call: &str, sub: u8, network_hint: Option<&str>) -> Vec<&GuideRef> {
+        let mut found: Vec<(u8, Option<String>, usize)> =
+            self.call_signs.get(call).cloned().unwrap_or_default();
+        found.sort_by_key(|(g_sub, g_net, at)| {
+            let sub_rank: u8 = if sub > 0 {
+                if *g_sub == sub {
+                    0
+                } else if *g_sub <= 1 {
+                    2
+                } else {
+                    3
+                }
+            } else {
+                u8::from(*g_sub > 1)
+            };
+            let net_rank: u8 = match (network_hint, g_net.as_deref()) {
+                (Some(want), Some(have)) if want.eq_ignore_ascii_case(have) => 0,
+                (Some(_), None) | (None, _) => 1,
+                (Some(_), Some(_)) => 2,
+            };
+            let (first_rank, second_rank) = if sub > 0 {
+                (sub_rank, net_rank)
+            } else if network_hint.is_some() {
+                (net_rank, sub_rank)
+            } else {
+                (sub_rank, net_rank)
+            };
+            (first_rank, second_rank, *g_sub, *at)
+        });
+        found.dedup_by_key(|(_, _, at)| *at);
+        found.into_iter().map(|(_, _, i)| &self.guides[i]).collect()
     }
 }
 

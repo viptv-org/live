@@ -4,6 +4,7 @@ members = [
     "crates/live-model",
     "crates/live-events",
     "crates/live-xmltv",
+    "crates/live-regions",
     "crates/live-match",
     "crates/live-sources",
     "crates/live-cli",
@@ -19,6 +20,7 @@ publish = false
 [workspace.dependencies]
 live-model = { path = "crates/live-model" }
 live-events = { path = "crates/live-events" }
+live-regions = { path = "crates/live-regions" }
 live-match = { path = "crates/live-match" }
 live-sources = { path = "crates/live-sources" }
 live-xmltv = { path = "crates/live-xmltv" }

@@ -460,6 +460,7 @@ name = "live-match"
 version = "0.1.0"
 dependencies = [
  "live-model",
+ "live-regions",
  "live-xmltv",
  "regex",
  "serde",
@@ -473,6 +474,15 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "serde",
+]
+
+[[package]]
+name = "live-regions"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
