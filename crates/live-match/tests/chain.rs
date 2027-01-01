@@ -261,3 +261,64 @@ fn fast_names_rank_below_a_country_match_and_above_any_name() {
         Some(("g7h8".to_owned(), Matcher::FastName))
     );
 }
+
+#[test]
+fn multicast_subchannels_and_corrupted_provider_tvg_ids_resolve_accurately() {
+    let mut index = GuideIndex::default();
+    index.add(
+        "us_locals",
+        &guide("WPTA-DT.us_locals1", &["ABC (WPTA-DT1) Fort Wayne, IN"]),
+    );
+    index.add(
+        "us_locals",
+        &guide("WPTA-DT2.us_locals1", &["NBC (WPTA-DT2) Fort Wayne, IN"]),
+    );
+    index.add(
+        "us_locals",
+        &guide("WXMI-DT.us_locals1", &["FOX (WXMI-DT1) Grand Rapids, MI"]),
+    );
+    index.add(
+        "us_locals",
+        &guide("foxkfxa.us", &["FOX (KFXA-DT1) Cedar Rapids, IA"]),
+    );
+    index.add(
+        "us_locals",
+        &guide("WOOD-DT.us_locals1", &["NBC (WOOD-DT1) Grand Rapids, MI"]),
+    );
+
+    let wpta_nbc = Channel {
+        group: Some("US Locals".to_owned()),
+        ..Channel::named("1", "IN | Fort Wayne | NBC 21.2 WPTA-DT2")
+    };
+    assert_eq!(
+        best(&wpta_nbc, &index).map(|m| m.guide.id),
+        Some("WPTA-DT2.us_locals1".to_owned())
+    );
+
+    let wpta_nbc_by_net = Channel {
+        group: Some("US Locals".to_owned()),
+        ..Channel::named("2", "IN | Fort Wayne | NBC WPTA")
+    };
+    assert_eq!(
+        best(&wpta_nbc_by_net, &index).map(|m| m.guide.id),
+        Some("WPTA-DT2.us_locals1".to_owned())
+    );
+
+    let wxmi_corrupt = Channel {
+        group: Some("US Locals".to_owned()),
+        tvg_id: Some("foxkfxa.us".to_owned()),
+        ..Channel::named("3", "US | FOX 17 WXMI")
+    };
+    let picked = best(&wxmi_corrupt, &index).unwrap();
+    assert_eq!(picked.guide.id, "WXMI-DT.us_locals1");
+    assert_eq!(picked.matcher, Matcher::CallSign);
+
+    let wood = Channel {
+        group: Some("US Locals".to_owned()),
+        ..Channel::named("4", "MI | Grand Rapids | NBC 8 WOOD")
+    };
+    assert_eq!(
+        best(&wood, &index).map(|m| m.guide.id),
+        Some("WOOD-DT.us_locals1".to_owned())
+    );
+}

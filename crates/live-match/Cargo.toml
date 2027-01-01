@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 live-model.workspace = true
+live-regions.workspace = true
 live-xmltv.workspace = true
 regex.workspace = true
 serde.workspace = true
